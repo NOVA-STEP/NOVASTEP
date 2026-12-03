@@ -25,7 +25,31 @@ async function refresh(){getUser();const g=++generation;const loaded=await Promi
 function render(){if(moduleName==='proveedores'){renderBrandChecks();renderSuppliers();}else if(moduleName==='compras'){renderPurchaseOptions();renderPurchases();}else renderInventory();}
 function match(v){return norm(v).includes(norm($('search').value));}
 function filter(){return $('filter').value;}
-function resetSupplier(){editId=null;$('supplierForm').reset();$('supplierTitle').textContent='Nuevo proveedor';renderBrandChecks([]);}
+function resetSupplier(){editId=null;$('supplierForm').reset();$('supplierTitle').textContent='Nuevo proveedor';renderBrandChecks([]);if($('brandStatus'))brandMessage('Después de agregarla, guarda el proveedor para vincular la marca.');}
+function brandMessage(text,kind='muted'){const e=$('brandStatus');e.textContent=text;e.className='small '+kind;}
+function brandKey(name){return norm(name).replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'');}
+async function addSupplierBrand(){
+  const input=$('newBrandName');
+  try{
+    const nombre=safeText(input.value,80).replace(/\s+/g,' ');
+    const clave=brandKey(nombre);
+    if(!clave)throw Error('Escribe un nombre con letras o números.');
+    const selected=[...$('brandChecks').querySelectorAll('input:checked')].map(x=>x.value);
+    // Reutilizar marcas antiguas aun si su ID no coincide con la clave normalizada.
+    const known=list('marcas').find(b=>brandKey(b.nombre||b.id)===clave||b.id===clave);
+    const id=known?.id||clave;
+    const ref=col('marcas').doc(id);
+    const result=await db.runTransaction(async tx=>{
+      getUser();const snap=await tx.get(ref);
+      if(snap.exists){const b=snap.data();if(b.activo!==true)throw Error('Esta marca ya existe y está inactiva. No se creó un duplicado.');return {nombre:b.nombre||id,created:false};}
+      tx.set(ref,{clave:id,nombre,activo:true});return {nombre,created:true};
+    });
+    // Refrescar el catálogo sin limpiar el formulario ni salir del modo de edición.
+    getUser();await refresh();getUser();renderBrandChecks([...new Set([...selected,id])]);
+    input.value='';brandMessage((result.created?'Marca creada: ':'Marca existente seleccionada: ')+result.nombre+'. Guarda el proveedor para vincularla.','okmsg');
+  }catch(e){brandMessage(e.code==='permission-denied'?'Permiso denegado. Comprueba tu sesión y las reglas de marcas.':e.message,'error');}
+}
+
 function renderBrandChecks(selected){const root=$('brandChecks');const keep=selected??[...root.querySelectorAll('input:checked')].map(x=>x.value);root.replaceChildren();for(const b of list('marcas')){const label=el('label');const c=el('input');c.type='checkbox';c.value=b.id;c.checked=keep.includes(b.id);label.append(c,document.createTextNode((b.nombre||b.id)+(b.activo===true?'':' (inactiva)')));root.append(label);}}
 function editSupplier(p){editId=p.id;const f=$('supplierForm');for(const n of ['nombre','contacto','telefono','correo','direccion','sitioWeb','notas','tiempoEntrega','calificacion','tipo'])f.elements[n].value=p[n]??(n==='tipo'?'oficial':'');f.elements.activo.checked=p.activo===true;renderBrandChecks(p.marcas||[]);$('supplierTitle').textContent='Editar: '+p.nombre;f.scrollIntoView({behavior:'smooth',block:'start'});}
 function renderSuppliers(){const root=$('rows');root.replaceChildren();const all=list('proveedores');const shown=all.filter(p=>match([p.nombre,...(p.marcas||[])].join(' '))&&(filter()==='todos'||(filter()==='activos')===(p.activo===true)));$('supplierCount').textContent=all.length+' registrados';$('empty').textContent=shown.length?'':'No hay proveedores que coincidan.';for(const p of shown){const a=el('div',undefined,'actions');a.append(button('Editar',()=>editSupplier(p)),button(p.activo?'Desactivar':'Activar',async()=>{if(!p.activo&&!confirm('¿Confirmaste las condiciones comerciales con '+p.nombre+'?'))return;await col('proveedores').doc(p.id).update({activo:!p.activo,fechaActualizacion:stamp()});await refresh();}));row(root,[p.nombre,(p.marcas||[]).map(id=>find('marcas',id)?.nombre||id).join(', '),pill(p.activo?'Activo':'Inactivo',p.activo),[p.contacto,p.telefono,p.correo].filter(Boolean).join(' · ')||'—',a]);}}
@@ -55,7 +79,7 @@ function exportCsv(){const esc=x=>'"'+String(x??'').replace(/^[=+\-@\t\r]/,"'$&"
 function menu(open){$('shell').classList.toggle('menu-open',open);$('menu').setAttribute('aria-expanded',String(open));}
 $('menu').onclick=()=>menu(!$('shell').classList.contains('menu-open'));$('overlay').onclick=()=>menu(false);$('logout').onclick=()=>cerrarSesionAdmin().catch(e=>msg(e.message,'error'));$('refresh').onclick=async()=>{if(busy)return;try{setBusy(true);await refresh();}catch(e){msg(e.message,'error');}finally{setBusy(false);if(moduleName==='compras')syncPurchaseFields();}};
 $('search').oninput=$('filter').onchange=()=>{if(ready){if(moduleName==='proveedores')renderSuppliers();else if(moduleName==='compras')renderPurchases();else renderInventory();}};
-if(moduleName==='proveedores'){$('newSupplier').onclick=()=>resetSupplier();$('supplierForm').onsubmit=e=>{e.preventDefault();action(saveSupplier);};}
+if(moduleName==='proveedores'){$('newSupplier').onclick=()=>resetSupplier();$('supplierForm').onsubmit=e=>{e.preventDefault();action(saveSupplier);};const add=$('addBrand'),input=$('newBrandName');if(add&&input){add.onclick=()=>action(addSupplierBrand);input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();action(addSupplierBrand);}});}}
 if(moduleName==='compras'){addSize();f().elements.proveedor.onchange=syncPurchaseFields;f().elements.producto.onchange=syncPurchaseFields;f().elements.costo.oninput=f().elements.envio.oninput=estimate;f().elements.imagenes.oninput=preview;$('addSize').onclick=()=>{if($('sizes').children.length<20)addSize('26');estimate();};$('upload').onclick=()=>action(upload);$('closeDetail').onclick=()=>$('detail').close();f().onsubmit=e=>{e.preventDefault();action(savePurchase);};}
 if(moduleName==='inventario')$('export').onclick=()=>action(exportCsv);
 if(typeof auth==='undefined'||typeof db==='undefined'||typeof esAdministrador!=='function')$('gateText').textContent='No se pudo cargar Firebase o admin-auth.js. Revisa los archivos.';else auth.onAuthStateChanged(async u=>{generation++;uid=null;ready=false;data={};$('shell').hidden=true;$('gate').hidden=false;if(!u||!esAdministrador(u)){$('gateText').textContent=u?'Esta cuenta no tiene permisos administrativos.':'Inicia sesión en el panel principal para continuar.';if($('detail')?.open)$('detail').close();return;}uid=u.uid;$('account').textContent=u.email||'Administrador';$('gate').hidden=true;$('shell').hidden=false;try{await refresh();}catch(e){msg('No fue posible consultar las colecciones: '+e.message,'error');}},()=>{$('shell').hidden=true;$('gate').hidden=false;$('gateText').textContent='No se pudo verificar la sesión.';});
