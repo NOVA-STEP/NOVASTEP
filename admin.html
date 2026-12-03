@@ -1,0 +1,1613 @@
+  <!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel Admin - EPHEMERAL</title>
+  <link rel="icon" type="image/png" href="images/Logo.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>body { font-family: 'Inter', sans-serif; }</style>
+
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script>
+   const firebaseConfig = {
+  apiKey: "AIzaSyBRiwMJXARmUwZqbqYNo6ZxUKpUsPUIZrw",
+  authDomain: "novastep-9d70a.firebaseapp.com",
+  projectId: "novastep-9d70a",
+  storageBucket: "novastep-9d70a.firebasestorage.app",
+  messagingSenderId: "517930053628",
+  appId: "1:517930053628:web:5665320fc70779963f8c79"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const auth = firebase.auth();
+  </script>
+</head>
+
+<body class="bg-black text-white min-h-screen">
+
+  <!-- LOGIN -->
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center px-4">
+    <div class="bg-zinc-900 rounded-2xl p-8 w-full max-w-sm">
+      <h1 class="text-2xl font-bold mb-6 text-center">Panel Admin</h1>
+      <input id="loginEmail" type="email" placeholder="Correo"
+             class="w-full mb-3 px-4 py-2 rounded-lg text-black focus:outline-none">
+      <input id="loginPassword" type="password" placeholder="Contraseña"
+             class="w-full mb-4 px-4 py-2 rounded-lg text-black focus:outline-none">
+      <button onclick="iniciarSesion()" class="w-full bg-green-500 hover:bg-green-600 transition py-2 rounded-lg font-semibold">
+        Iniciar sesión
+      </button>
+      <p id="loginError" class="text-red-500 text-sm mt-3 text-center hidden">Correo o contraseña incorrectos</p>
+      <a href="index.html" class="block text-center text-xs text-gray-400 mt-4 hover:text-white transition">
+        ← Volver al catálogo
+      </a>
+    </div>
+  </div>
+
+  <!-- PANEL ADMIN -->
+  <div id="panelAdmin" class="hidden">
+
+    <header class="bg-white text-black shadow-md sticky top-0 z-40">
+      <div class="max-w-6xl mx-auto px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+
+        <div class="flex items-center justify-between sm:justify-start gap-3">
+          <img src="images/LogoCompleto.png" alt="EPHEMERAL" class="h-10 object-contain">
+          <span class="text-sm font-semibold text-gray-500">Panel Admin</span>
+        </div>
+
+        <div class="flex items-center justify-between sm:justify-end gap-2">
+          <a href="index.html" class="text-sm bg-zinc-200 hover:bg-zinc-300 transition px-3 py-2 rounded-lg whitespace-nowrap">
+            ← Ver catálogo
+          </a>
+          <button onclick="togglePanelPedidos()" class="relative bg-zinc-800 text-white px-4 py-2 rounded-lg hover:bg-zinc-700 transition text-sm whitespace-nowrap">
+            📦 Pedidos
+            <span id="contadorPendientes" class="hidden absolute -top-2 -right-2 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">0</span>
+          </button>
+        </div>
+
+      </div>
+    </header>
+
+
+    <div class="max-w-6xl mx-auto p-6">
+
+      <!-- FORMULARIO AGREGAR/EDITAR -->
+      <div class="bg-zinc-900 rounded-2xl p-6 mb-8">
+        <h2 id="formTitulo" class="text-lg font-semibold mb-4">Agregar producto nuevo</h2>
+
+        <input type="hidden" id="productoId">
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <input id="fNombre" type="text" placeholder="Nombre del producto" class="px-4 py-2 rounded-lg text-black">
+          <div>
+            <select id="fCategoriaSelect" onchange="manejarCambioCategoria()" class="w-full px-4 py-2 rounded-lg text-black">
+              <option value="">Selecciona una categoría...</option>
+              <option value="__nueva__">+ Nueva categoría</option>
+            </select>
+            <input id="fCategoria" type="text" placeholder="Nombre de la nueva categoría" class="hidden w-full px-4 py-2 rounded-lg text-black mt-2">
+          </div>
+          <input id="fPrecio" type="number" placeholder="Precio MXN" class="px-4 py-2 rounded-lg text-black">
+        </div>
+
+        <!-- SECCIONES: fijas (obligatorio elegir mínimo 1) + personalizadas (opcionales, editables/eliminables) -->
+        <div class="mb-4">
+          <label class="block text-sm text-gray-400 mb-2">
+            Secciones — elige al menos una de Hombre / Mujer / Accesorios (puedes marcar varias). Las de abajo son opcionales.
+          </label>
+
+          <div class="flex flex-wrap gap-2 mb-3">
+            <label class="flex items-center gap-2 bg-zinc-800 px-3 py-2 rounded-lg text-sm cursor-pointer">
+              <input type="checkbox" class="seccion-fija-check" value="hombre"> Hombre
+            </label>
+            <label class="flex items-center gap-2 bg-zinc-800 px-3 py-2 rounded-lg text-sm cursor-pointer">
+              <input type="checkbox" class="seccion-fija-check" value="mujer"> Mujer
+            </label>
+            <label class="flex items-center gap-2 bg-zinc-800 px-3 py-2 rounded-lg text-sm cursor-pointer">
+              <input type="checkbox" class="seccion-fija-check" value="accesorios"> Accesorios
+            </label>
+          </div>
+
+          <div id="contenedorSeccionesPersonalizadas" class="flex flex-wrap gap-2 mb-3"></div>
+
+          <div class="flex gap-2">
+            <input id="nuevaSeccionInput" type="text" placeholder="Nombre de sección nueva (ej: Nuevo Drop, Más vendidos)"
+                   class="flex-1 px-3 py-2 rounded-lg text-black text-sm">
+            <button type="button" onclick="crearSeccionPersonalizada()" class="bg-blue-500 hover:bg-blue-600 transition px-3 py-2 rounded-lg text-xs whitespace-nowrap">
+              + Crear sección
+            </button>
+          </div>
+        </div>
+
+        <div class="mb-4">
+          <label class="block text-sm text-gray-400 mb-2">Tallas y stock (deja solo una fila con "Única" si el producto no maneja tallas)</label>
+          <div id="contenedorTallas" class="space-y-2 mb-2"></div>
+          <button type="button" onclick="agregarFilaTalla()" class="text-xs bg-zinc-700 hover:bg-zinc-600 px-3 py-1 rounded-lg">+ Agregar talla</button>
+        </div>
+
+        <textarea id="fDescripcion" placeholder="Descripción" class="w-full px-4 py-2 rounded-lg text-black mb-4" rows="2"></textarea>
+
+        <label class="block text-sm text-gray-400 mb-2">Imágenes del producto</label>
+        <input type="file" id="fArchivoImagenes" accept="image/*" multiple
+               class="w-full px-4 py-2 rounded-lg bg-zinc-800 text-white mb-2 text-sm">
+        <div id="previewImagenes" class="flex gap-2 flex-wrap mb-2"></div>
+        <p id="estadoSubida" class="text-xs text-gray-400 mb-4"></p>
+        <input type="hidden" id="fImagenes">
+
+        <div class="flex gap-3">
+          <button onclick="guardarProducto()" class="bg-green-500 hover:bg-green-600 transition px-6 py-2 rounded-lg font-semibold">
+            Guardar
+          </button>
+          <button onclick="limpiarFormulario()" class="bg-zinc-700 hover:bg-zinc-600 transition px-6 py-2 rounded-lg">
+            Cancelar
+          </button>
+        </div>
+      </div>
+
+      <!-- LISTA DE PRODUCTOS -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+        <h2 class="text-lg font-semibold">Productos existentes</h2>
+        <input id="buscadorAdmin" type="text" placeholder="Buscar producto..."
+               class="px-4 py-2 rounded-lg text-black text-sm w-full sm:w-64"
+               oninput="filtrarProductosAdmin()">
+      </div>
+      <div id="listaProductos" class="grid grid-cols-2 md:grid-cols-3 gap-4"></div>
+
+    </div>
+  </div>
+
+  <!-- PANEL LATERAL DE PEDIDOS -->
+  <div id="panelPedidosOverlay" class="hidden fixed inset-0 bg-black/70 z-50">
+    <div class="absolute right-0 top-0 w-full sm:w-[420px] h-full bg-zinc-900 flex flex-col">
+
+      <div class="flex justify-between items-center p-5 border-b border-zinc-700">
+        <h2 class="text-xl font-bold">Pedidos</h2>
+        <button onclick="togglePanelPedidos()" class="text-2xl">✕</button>
+      </div>
+
+      <!-- BUSCADOR -->
+      <div class="p-4 border-b border-zinc-700">
+        <input id="buscadorPedidos" type="text" placeholder="Buscar por nombre, # pedido o fecha (ej: 19 jul)"
+               class="w-full px-4 py-2 rounded-lg text-black text-sm"
+               oninput="filtrarPedidos()">
+      </div>
+
+      <!-- TABS -->
+      <div class="flex border-b border-zinc-700">
+        <button id="tabPendientes" onclick="cambiarTabPedidos('pendientes')" class="flex-1 py-3 text-xs sm:text-sm font-semibold border-b-2 border-green-500">
+          Pendientes
+        </button>
+        <button id="tabHistorial" onclick="cambiarTabPedidos('historial')" class="flex-1 py-3 text-xs sm:text-sm font-semibold text-gray-500 border-b-2 border-transparent">
+          Historial
+        </button>
+        <button id="tabCancelados" onclick="cambiarTabPedidos('cancelados')" class="flex-1 py-3 text-xs sm:text-sm font-semibold text-gray-500 border-b-2 border-transparent">
+          Cancelados
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4">
+        <div id="listaPedidosPendientes" class="space-y-3"></div>
+        <div id="listaPedidosHistorial" class="hidden space-y-3"></div>
+        <div id="listaPedidosCancelados" class="hidden space-y-3"></div>
+        <p id="sinPedidosMsg" class="hidden text-center text-gray-500 py-10">No hay pedidos pendientes.</p>
+        <p id="sinHistorialMsg" class="hidden text-center text-gray-500 py-10">Aún no hay ventas confirmadas.</p>
+        <p id="sinCanceladosMsg" class="hidden text-center text-gray-500 py-10">No hay pedidos cancelados.</p>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MODAL DETALLES DE PEDIDO -->
+  <div id="modalDetallePedido" class="hidden fixed inset-0 bg-black/80 z-[60] items-center justify-center p-4">
+    <div class="bg-zinc-900 rounded-2xl p-6 w-full max-w-md max-h-[85vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-lg font-bold">Detalle del pedido</h2>
+        <button onclick="cerrarModalDetalle()" class="text-2xl">✕</button>
+      </div>
+      <div id="contenidoDetallePedido"></div>
+      <button onclick="descargarReciboImagen()" class="w-full mt-4 bg-green-500 hover:bg-green-600 transition text-white py-2 rounded-lg text-sm font-semibold">
+        📥 Descargar / Compartir recibo
+      </button>
+    </div>
+  </div>
+
+  <!-- PLANTILLA DE RECIBO (oculta, se convierte a imagen) -->
+  <div id="reciboParaImagen" style="position: fixed; top: -9999px; left: -9999px; width: 380px; background: #ffffff; font-family: 'Inter', sans-serif; padding: 28px; color: #111;">
+    <div style="text-align: center; margin-bottom: 18px;">
+      <img src="images/LogoCompleto.png" alt="EPHEMERAL" style="height: 50px; object-fit: contain; margin: 0 auto;">
+      <p style="font-size: 11px; color: #777; margin: 6px 0 0;">Calidad • Estilo • Exclusividad</p>
+    </div>
+    <div style="border-top: 2px solid #22c55e; padding-top: 14px; text-align: center; margin-bottom: 16px;">
+      <p style="font-size: 12px; color: #666; margin: 0;">Pedido confirmado</p>
+      <p id="reciboNumero" style="font-size: 22px; font-weight: 700; color: #16a34a; margin: 4px 0;"></p>
+    </div>
+    <div id="reciboProductos" style="font-size: 13px; margin-bottom: 14px;"></div>
+    <div style="border-top: 1px solid #ddd; padding-top: 10px; margin-bottom: 16px;">
+      <div style="display: flex; justify-content: space-between; font-size: 15px; font-weight: 700;">
+        <span>Total</span>
+        <span id="reciboTotal"></span>
+      </div>
+    </div>
+    <div style="background: #f4f4f4; border-radius: 10px; padding: 12px; font-size: 12px; margin-bottom: 14px;">
+      <p style="font-weight: 600; margin: 0 0 4px;">Enviado a:</p>
+      <p id="reciboNombre" style="margin: 0;"></p>
+      <p id="reciboDireccion" style="margin: 2px 0 0; color: #555;"></p>
+    </div>
+    <p style="text-align: center; font-size: 11px; color: #999; margin: 0;">¡Gracias por tu compra!</p>
+  </div>
+
+  <script>
+    const IMGBB_WORKER_URL = "https://novastep-images.ephemeralpagweb.workers.dev/upload";
+   const UID_ADMINS = [
+  "5lUaf5oBOBgjRfF19Jv5ChDi9xg1",
+  "1wUaEdGOenXCs7tWYMx7Zut1x6i2"
+];
+    let urlsImagenesSubidas = [];
+    let todosLosProductosAdmin = [];
+    let pedidosPendientes = [];
+    let pedidosHistorial = [];
+    let pedidosCancelados = [];
+    let tabActiva = 'pendientes';
+
+    let seccionesPersonalizadas = []; // [{id, nombre, clave}] cargadas desde la colección "secciones"
+
+    // ===== SEGURIDAD XSS =====
+    // Todo dato que venga de Firestore o de formularios y vaya a insertarse mediante
+    // innerHTML debe pasar por escaparHTML(). Así el navegador lo muestra como texto
+    // y no lo interpreta como HTML/JavaScript.
+    function escaparHTML(valor) {
+      return String(valor ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Solo permitimos imágenes http/https. Si una URL almacenada no es válida,
+    // usamos el logo local como respaldo.
+    function urlImagenSegura(valor) {
+      try {
+        const url = new URL(String(valor ?? ''), window.location.href);
+        if (url.protocol === 'https:' || url.protocol === 'http:') {
+          return url.href;
+        }
+      } catch (error) {
+        // URL inválida: se usa el respaldo.
+      }
+      return 'images/Logo.png';
+    }
+
+    function obtenerPedidoPorId(id) {
+      return [
+        ...pedidosPendientes,
+        ...pedidosHistorial,
+        ...pedidosCancelados
+      ].find(p => p.id === id);
+    }
+
+    function obtenerProductoAdminPorId(id) {
+      return todosLosProductosAdmin.find(p => p.id === id);
+    }
+
+    function vincularAccionesPedidos(contenedor) {
+      contenedor.querySelectorAll('[data-accion][data-pedido-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const pedidoId = btn.dataset.pedidoId;
+          const accion = btn.dataset.accion;
+
+          if (accion === 'ver') {
+            const pedido = obtenerPedidoPorId(pedidoId);
+            if (pedido) verDetallePedido(pedido);
+          } else if (accion === 'confirmar') {
+            confirmarVenta(pedidoId);
+          } else if (accion === 'cancelar') {
+            cancelarPedido(pedidoId);
+          } else if (accion === 'deshacer') {
+            deshacerConfirmacion(pedidoId);
+          }
+        });
+      });
+    }
+
+    function vincularAccionesProductos(contenedor) {
+      contenedor.querySelectorAll('[data-accion][data-producto-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const productoId = btn.dataset.productoId;
+          const accion = btn.dataset.accion;
+
+          if (accion === 'editar') {
+            const producto = obtenerProductoAdminPorId(productoId);
+            if (producto) editarProducto(productoId, producto);
+          } else if (accion === 'eliminar') {
+            eliminarProducto(productoId);
+          }
+        });
+      });
+    }
+
+    function vincularAccionesSecciones(contenedor) {
+      contenedor.querySelectorAll('[data-accion][data-seccion-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const seccionId = btn.dataset.seccionId;
+          const accion = btn.dataset.accion;
+
+          if (accion === 'renombrar') {
+            renombrarSeccionPersonalizada(seccionId);
+          } else if (accion === 'eliminar') {
+            eliminarSeccionPersonalizada(seccionId);
+          }
+        });
+      });
+    }
+
+    // ===== LOGIN =====
+    function iniciarSesion() {
+      const email = document.getElementById('loginEmail').value;
+      const password = document.getElementById('loginPassword').value;
+
+      auth.signInWithEmailAndPassword(email, password)
+        .catch(() => {
+          document.getElementById('loginError').classList.remove('hidden');
+        });
+    }
+
+    auth.onAuthStateChanged(user => {
+      if (user && UID_ADMINS.includes(user.uid)) {
+        document.getElementById('loginScreen').classList.add('hidden');
+        document.getElementById('panelAdmin').classList.remove('hidden');
+        cargarListaProductos();
+        cargarPedidos();
+        cargarSeccionesPersonalizadas();
+        iniciarListenerNuevosPedidos();
+      } else {
+        document.getElementById('loginScreen').classList.remove('hidden');
+        document.getElementById('panelAdmin').classList.add('hidden');
+      }
+    });
+
+    function poblarSelectCategorias() {
+      const select = document.getElementById('fCategoriaSelect');
+      const categorias = [...new Set(todosLosProductosAdmin.map(p => p.categoria))].sort();
+      const valorActual = select.value;
+
+      select.innerHTML = '<option value="">Selecciona una categoría...</option>' +
+        categorias.map(c => `
+          <option value="${escaparHTML(c)}">
+            ${escaparHTML(c.charAt(0).toUpperCase() + c.slice(1))}
+          </option>
+        `).join('') +
+        '<option value="__nueva__">+ Nueva categoría</option>';
+
+      if (categorias.includes(valorActual)) select.value = valorActual;
+    }
+
+    function manejarCambioCategoria() {
+      const select = document.getElementById('fCategoriaSelect');
+      const input = document.getElementById('fCategoria');
+      if (select.value === '__nueva__') {
+        input.classList.remove('hidden');
+        input.value = '';
+        input.focus();
+      } else {
+        input.classList.add('hidden');
+        input.value = '';
+      }
+    }
+
+    function obtenerCategoriaFormulario() {
+      const select = document.getElementById('fCategoriaSelect');
+      if (select.value === '__nueva__') {
+        return document.getElementById('fCategoria').value.trim().toLowerCase();
+      }
+      return select.value.trim().toLowerCase();
+    }
+
+    // ===== SECCIONES (fijas + personalizadas) =====
+    // Compatibilidad con productos viejos que tenían "seccion" (string) en vez de "secciones" (array),
+    // y arregla el valor viejo "accesorio" (singular) al nuevo "accesorios" (plural, el que usa el resto del sitio).
+    function normalizarClaveSeccion(clave) {
+      return clave === 'accesorio' ? 'accesorios' : clave;
+    }
+
+    function obtenerSeccionesDeProducto(producto) {
+      const arr = Array.isArray(producto.secciones)
+        ? producto.secciones
+        : (producto.seccion ? [producto.seccion] : []);
+      return arr.map(normalizarClaveSeccion);
+    }
+
+    function slugificarSeccion(texto) {
+      return texto
+        .toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '');
+    }
+
+    function nombreBonitoSeccion(clave) {
+      const FIJAS = { hombre: 'Hombre', mujer: 'Mujer', accesorios: 'Accesorios' };
+      if (FIJAS[clave]) return FIJAS[clave];
+      const personalizada = seccionesPersonalizadas.find(s => s.clave === clave);
+      return personalizada ? personalizada.nombre : clave;
+    }
+
+    async function cargarSeccionesPersonalizadas() {
+      try {
+        const snapshot = await db.collection('secciones').get();
+        seccionesPersonalizadas = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        renderizarSeccionesPersonalizadas();
+        if (todosLosProductosAdmin.length > 0) renderizarListaAdmin(todosLosProductosAdmin);
+      } catch (error) {
+        console.error('Error al cargar secciones:', error);
+      }
+    }
+
+    function renderizarSeccionesPersonalizadas() {
+      const contenedor = document.getElementById('contenedorSeccionesPersonalizadas');
+
+      contenedor.innerHTML = seccionesPersonalizadas.map(s => `
+        <div class="flex items-center gap-1 bg-zinc-800 px-3 py-2 rounded-lg text-sm"
+             data-id="${escaparHTML(s.id)}">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox"
+                   class="seccion-personalizada-check"
+                   value="${escaparHTML(s.clave)}">
+            ${escaparHTML(s.nombre)}
+          </label>
+
+          <button type="button"
+                  data-accion="renombrar"
+                  data-seccion-id="${escaparHTML(s.id)}"
+                  title="Renombrar"
+                  class="text-blue-400 hover:text-blue-300 text-xs ml-1">
+            ✎
+          </button>
+
+          <button type="button"
+                  data-accion="eliminar"
+                  data-seccion-id="${escaparHTML(s.id)}"
+                  title="Eliminar"
+                  class="text-red-400 hover:text-red-300 text-xs">
+            ✕
+          </button>
+        </div>
+      `).join('');
+
+      vincularAccionesSecciones(contenedor);
+    }
+
+    async function crearSeccionPersonalizada() {
+  const input = document.getElementById('nuevaSeccionInput');
+  const nombre = input.value.trim();
+  if (!nombre) return;
+
+  let clave = slugificarSeccion(nombre);
+  if (['hombre', 'mujer', 'accesorios', 'accesorio'].includes(clave) || seccionesPersonalizadas.some(s => s.clave === clave)) {
+    alert('Ya existe una sección con ese nombre (o es muy parecido a una ya existente).');
+    return;
+  }
+
+  // Guarda cuáles personalizadas estaban marcadas ANTES de recargar la lista
+  const marcadasAntes = Array.from(document.querySelectorAll('.seccion-personalizada-check:checked')).map(cb => cb.value);
+
+  try {
+    await db.collection('secciones').add({ nombre, clave });
+    input.value = '';
+    await cargarSeccionesPersonalizadas();
+
+    // Vuelve a marcar las que ya tenías, más la nueva recién creada
+    document.querySelectorAll('.seccion-personalizada-check').forEach(cb => {
+      if (marcadasAntes.includes(cb.value) || cb.value === clave) cb.checked = true;
+    });
+  } catch (error) {
+    alert('Error al crear la sección: ' + error.message);
+  }
+}
+
+    async function renombrarSeccionPersonalizada(id) {
+      const seccion = seccionesPersonalizadas.find(s => s.id === id);
+      if (!seccion) return;
+      const nuevoNombre = prompt('Nuevo nombre para esta sección:', seccion.nombre);
+      if (!nuevoNombre || !nuevoNombre.trim() || nuevoNombre.trim() === seccion.nombre) return;
+
+      try {
+        await db.collection('secciones').doc(id).update({ nombre: nuevoNombre.trim() });
+        await cargarSeccionesPersonalizadas();
+      } catch (error) {
+        alert('Error al renombrar: ' + error.message);
+      }
+    }
+
+    async function eliminarSeccionPersonalizada(id) {
+      if (!confirm('¿Eliminar esta sección? Los productos que ya la tenían marcada la conservarán guardada, pero dejará de aparecer como opción o como carrusel en la tienda.')) return;
+      try {
+        await db.collection('secciones').doc(id).delete();
+        await cargarSeccionesPersonalizadas();
+      } catch (error) {
+        alert('Error al eliminar: ' + error.message);
+      }
+    }
+
+    function obtenerSeccionesSeleccionadas() {
+      const fijas = Array.from(document.querySelectorAll('.seccion-fija-check:checked')).map(cb => cb.value);
+      const personalizadas = Array.from(document.querySelectorAll('.seccion-personalizada-check:checked')).map(cb => cb.value);
+      return { fijas, todas: [...fijas, ...personalizadas] };
+    }
+
+    function marcarSeccionesEnFormulario(claves) {
+      document.querySelectorAll('.seccion-fija-check, .seccion-personalizada-check').forEach(cb => {
+        cb.checked = claves.includes(cb.value);
+      });
+    }
+
+    // ===== TALLAS DINÁMICAS =====
+    function agregarFilaTalla(nombre = '', stock = '') {
+      const contenedor = document.getElementById('contenedorTallas');
+      const fila = document.createElement('div');
+      fila.className = 'flex gap-2 items-center talla-fila';
+
+      const nombreSeguro = escaparHTML(nombre);
+      const stockSeguro = escaparHTML(stock);
+
+      fila.innerHTML = `
+        <input type="text"
+               placeholder="Nombre talla (ej: Chica)"
+               value="${nombreSeguro}"
+               class="talla-nombre flex-1 px-3 py-2 rounded-lg text-black text-sm">
+        <input type="number"
+               placeholder="Stock"
+               value="${stockSeguro}"
+               class="talla-stock w-24 px-3 py-2 rounded-lg text-black text-sm">
+        <button type="button"
+                onclick="this.parentElement.remove()"
+                class="text-red-500 text-sm px-2">
+          ✕
+        </button>
+      `;
+
+      contenedor.appendChild(fila);
+    }
+
+    function obtenerTallasDelFormulario() {
+      const filas = document.querySelectorAll('.talla-fila');
+      const tallas = [];
+      filas.forEach(fila => {
+        const nombre = fila.querySelector('.talla-nombre').value.trim();
+        const stock = Number(fila.querySelector('.talla-stock').value) || 0;
+        if (nombre) tallas.push({ nombre, stock });
+      });
+      return tallas;
+    }
+
+    // ===== SUBIDA DE IMÁGENES (Cloudflare Worker -> ImgBB) =====
+    document.getElementById('fArchivoImagenes').addEventListener('change', async function(e) {
+      const archivos = Array.from(e.target.files);
+      const estado = document.getElementById('estadoSubida');
+      const preview = document.getElementById('previewImagenes');
+
+      if (archivos.length === 0) return;
+
+      const usuario = auth.currentUser;
+
+      if (!usuario || !UID_ADMINS.includes(usuario.uid)) {
+        estado.textContent = 'Tu sesión de administrador no es válida. Vuelve a iniciar sesión.';
+        e.target.value = '';
+        return;
+      }
+
+      estado.textContent = `Subiendo ${archivos.length} imagen(es)...`;
+      urlsImagenesSubidas = [];
+      preview.innerHTML = '';
+
+      try {
+        // Firebase renueva automáticamente el ID Token cuando hace falta.
+        const idToken = await usuario.getIdToken();
+
+        for (let i = 0; i < archivos.length; i++) {
+          const archivo = archivos[i];
+          const formData = new FormData();
+          formData.append('image', archivo);
+
+          estado.textContent = `Subiendo imagen ${i + 1} de ${archivos.length}...`;
+
+          const response = await fetch(IMGBB_WORKER_URL, {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${idToken}`
+            },
+            body: formData
+          });
+
+          let data;
+          try {
+            data = await response.json();
+          } catch {
+            throw new Error('El servidor de imágenes devolvió una respuesta inválida.');
+          }
+
+          if (!response.ok || !data.ok || !data.url) {
+            throw new Error(data.error || `Error al subir la imagen ${i + 1}.`);
+          }
+
+          const url = data.url;
+          urlsImagenesSubidas.push(url);
+
+          const urlSegura = urlImagenSegura(url);
+          preview.insertAdjacentHTML(
+            'beforeend',
+            `<img src="${escaparHTML(urlSegura)}" class="w-16 h-16 object-cover rounded-lg border-2 border-green-500">`
+          );
+        }
+
+        document.getElementById('fImagenes').value = urlsImagenesSubidas.join(',');
+        estado.textContent = `${urlsImagenesSubidas.length} imagen(es) subida(s) correctamente ✓`;
+
+      } catch (error) {
+        console.error('Error al subir imágenes mediante Cloudflare Worker:', error);
+        estado.textContent = `Error al subir imágenes: ${error.message}`;
+
+        // Evita guardar un producto con una carga parcial sin que el admin lo note.
+        urlsImagenesSubidas = [];
+        document.getElementById('fImagenes').value = '';
+        preview.innerHTML = '';
+      }
+    });
+
+    // ===== CRUD PRODUCTOS =====
+    async function guardarProducto() {
+      const id = document.getElementById('productoId').value;
+      const { fijas, todas } = obtenerSeccionesSeleccionadas();
+
+      const producto = {
+        nombre: document.getElementById('fNombre').value,
+        categoria: obtenerCategoriaFormulario(),
+        secciones: todas,
+        precio: Number(document.getElementById('fPrecio').value),
+        tallas: obtenerTallasDelFormulario(),
+        descripcion: document.getElementById('fDescripcion').value,
+        imagenes: document.getElementById('fImagenes').value.split(',').map(s => s.trim()).filter(Boolean)
+      };
+
+      if (!producto.nombre || !producto.categoria || !producto.precio) {
+        alert('Llena al menos nombre, categoría y precio');
+        return;
+      }
+
+      if (fijas.length === 0) {
+        alert('Selecciona al menos una sección fija: Hombre, Mujer o Accesorios');
+        return;
+      }
+
+      if (producto.tallas.length === 0) {
+        alert('Agrega al menos una talla con su stock (usa "Única" si no maneja tallas)');
+        return;
+      }
+
+      try {
+        if (id) {
+          // Borra el campo viejo "seccion" (singular) si el producto lo traía de antes,
+          // ya que ahora todo vive en "secciones" (array).
+          producto.seccion = firebase.firestore.FieldValue.delete();
+          await db.collection('productos').doc(id).update(producto);
+        } else {
+          await db.collection('productos').add(producto);
+        }
+        limpiarFormulario();
+        cargarListaProductos();
+      } catch (error) {
+        alert('Error al guardar: ' + error.message);
+      }
+    }
+
+    function calcularStockTotal(producto) {
+      if (producto.tallas && producto.tallas.length > 0 && typeof producto.tallas[0] === 'object') {
+        return producto.tallas.reduce((sum, t) => sum + (t.stock || 0), 0);
+      }
+      return producto.stock || 0;
+    }
+
+    async function cargarListaProductos() {
+      const snapshot = await db.collection('productos').get();
+      todosLosProductosAdmin = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      renderizarListaAdmin(todosLosProductosAdmin);
+      poblarSelectCategorias();
+    }
+
+    function renderizarListaAdmin(productos) {
+      const contenedor = document.getElementById('listaProductos');
+      contenedor.innerHTML = '';
+
+      productos.forEach(p => {
+        const stockTotal = calcularStockTotal(p);
+        const imagen = urlImagenSegura(p.imagenes?.[0]);
+        const secciones = obtenerSeccionesDeProducto(p)
+          .map(nombreBonitoSeccion)
+          .join(', ');
+
+        contenedor.insertAdjacentHTML('beforeend', `
+          <div class="bg-zinc-900 rounded-xl p-3 flex flex-col">
+            <img src="${escaparHTML(imagen)}"
+                 alt="${escaparHTML(p.nombre || 'Producto')}"
+                 class="w-full h-32 object-cover rounded-lg mb-2">
+
+            <p class="font-semibold text-sm truncate">
+              ${escaparHTML(p.nombre)}
+            </p>
+
+            <p class="text-xs text-gray-400 mb-2">
+              $${escaparHTML(p.precio)} MXN · Stock total: ${escaparHTML(stockTotal)}
+            </p>
+
+            <p class="text-xs text-gray-500 mb-3">
+              ${escaparHTML(secciones)} · ${escaparHTML(p.categoria)}
+            </p>
+
+            <div class="flex gap-2 mt-auto">
+              <button data-accion="editar"
+                      data-producto-id="${escaparHTML(p.id)}"
+                      class="flex-1 bg-blue-500 hover:bg-blue-600 transition px-2 py-1 rounded-lg text-xs">
+                Editar
+              </button>
+
+              <button data-accion="eliminar"
+                      data-producto-id="${escaparHTML(p.id)}"
+                      class="flex-1 bg-red-500 hover:bg-red-600 transition px-2 py-1 rounded-lg text-xs">
+                Eliminar
+              </button>
+            </div>
+          </div>
+        `);
+      });
+
+      vincularAccionesProductos(contenedor);
+    }
+
+    function filtrarProductosAdmin() {
+      const texto = document.getElementById('buscadorAdmin').value.toLowerCase();
+      const filtrados = todosLosProductosAdmin.filter(p => p.nombre.toLowerCase().includes(texto));
+      renderizarListaAdmin(filtrados);
+    }
+
+    function editarProducto(id, producto) {
+      document.getElementById('formTitulo').textContent = 'Editar producto';
+      document.getElementById('productoId').value = id;
+      document.getElementById('fNombre').value = producto.nombre;
+      marcarSeccionesEnFormulario(obtenerSeccionesDeProducto(producto));
+      document.getElementById('fCategoriaSelect').value = producto.categoria;
+      document.getElementById('fCategoria').classList.add('hidden');
+      document.getElementById('fCategoria').value = '';
+      document.getElementById('fPrecio').value = producto.precio;
+      document.getElementById('fDescripcion').value = producto.descripcion || '';
+      document.getElementById('fImagenes').value = producto.imagenes.join(',');
+
+      document.getElementById('contenedorTallas').innerHTML = '';
+      if (producto.tallas && producto.tallas.length > 0 && typeof producto.tallas[0] === 'object') {
+        producto.tallas.forEach(t => agregarFilaTalla(t.nombre, t.stock));
+      } else {
+        agregarFilaTalla('Única', producto.stock || 0);
+      }
+
+      urlsImagenesSubidas = producto.imagenes;
+      document.getElementById('previewImagenes').innerHTML = (producto.imagenes || []).map(url => {
+        const segura = urlImagenSegura(url);
+        return `<img src="${escaparHTML(segura)}" class="w-16 h-16 object-cover rounded-lg border-2 border-green-500">`;
+      }).join('');
+
+      window.scrollTo(0, 0);
+    }
+
+    async function eliminarProducto(id) {
+      if (!confirm('¿Seguro que quieres eliminar este producto?')) return;
+      await db.collection('productos').doc(id).delete();
+      cargarListaProductos();
+    }
+
+    function limpiarFormulario() {
+      document.getElementById('formTitulo').textContent = 'Agregar producto nuevo';
+      document.getElementById('productoId').value = '';
+      document.getElementById('fNombre').value = '';
+      marcarSeccionesEnFormulario([]);
+      document.getElementById('fCategoriaSelect').value = '';
+      document.getElementById('fCategoria').classList.add('hidden');
+      document.getElementById('fCategoria').value = '';
+      document.getElementById('fPrecio').value = '';
+      document.getElementById('fDescripcion').value = '';
+      document.getElementById('fImagenes').value = '';
+      document.getElementById('fArchivoImagenes').value = '';
+      document.getElementById('previewImagenes').innerHTML = '';
+      document.getElementById('estadoSubida').textContent = '';
+      urlsImagenesSubidas = [];
+
+      document.getElementById('contenedorTallas').innerHTML = '';
+      agregarFilaTalla();
+    }
+
+    agregarFilaTalla();
+
+    // ===== PANEL DE PEDIDOS =====
+    function togglePanelPedidos() {
+      document.getElementById('panelPedidosOverlay').classList.toggle('hidden');
+      cargarPedidos();
+    }
+
+    function cambiarTabPedidos(tab) {
+      tabActiva = tab;
+
+      const tabs = {
+        pendientes: document.getElementById('tabPendientes'),
+        historial: document.getElementById('tabHistorial'),
+        cancelados: document.getElementById('tabCancelados')
+      };
+      const listas = {
+        pendientes: document.getElementById('listaPedidosPendientes'),
+        historial: document.getElementById('listaPedidosHistorial'),
+        cancelados: document.getElementById('listaPedidosCancelados')
+      };
+
+      Object.keys(tabs).forEach(key => {
+        if (key === tab) {
+          tabs[key].classList.add('border-green-500');
+          tabs[key].classList.remove('text-gray-500', 'border-transparent');
+          listas[key].classList.remove('hidden');
+        } else {
+          tabs[key].classList.remove('border-green-500');
+          tabs[key].classList.add('text-gray-500', 'border-transparent');
+          listas[key].classList.add('hidden');
+        }
+      });
+
+      filtrarPedidos();
+    }
+
+    function filtrarPedidos() {
+      const texto = document.getElementById('buscadorPedidos').value.toLowerCase().trim();
+
+      const coincide = (p) => {
+        if (!texto) return true;
+        const numero = String(p.numeroPedido).toLowerCase();
+        const nombre = (p.direccion?.nombre || '').toLowerCase();
+        const fechaTexto = formatearFecha(p.fechaCreacion).toLowerCase();
+        const fechaConfTexto = p.fechaConfirmacion ? formatearFecha(p.fechaConfirmacion).toLowerCase() : '';
+        return numero.includes(texto) || nombre.includes(texto) || fechaTexto.includes(texto) || fechaConfTexto.includes(texto);
+      };
+
+      renderizarPedidosPendientes(pedidosPendientes.filter(coincide));
+      renderizarHistorial(pedidosHistorial.filter(coincide));
+      renderizarCancelados(pedidosCancelados.filter(coincide));
+    }
+
+    async function cargarPedidos() {
+      try {
+        const snapshotPendientes = await db.collection('pedidos').where('estado', '==', 'pendiente').get();
+        pedidosPendientes = snapshotPendientes.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        pedidosPendientes.sort((a, b) => (b.fechaCreacion?.seconds || 0) - (a.fechaCreacion?.seconds || 0));
+
+        const snapshotHistorial = await db.collection('pedidos').where('estado', '==', 'confirmado').get();
+        pedidosHistorial = snapshotHistorial.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        pedidosHistorial.sort((a, b) => (b.fechaConfirmacion?.seconds || 0) - (a.fechaConfirmacion?.seconds || 0));
+
+        const snapshotCancelados = await db.collection('pedidos').where('estado', '==', 'cancelado').get();
+        pedidosCancelados = snapshotCancelados.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        pedidosCancelados.sort((a, b) => (b.fechaCancelacion?.seconds || 0) - (a.fechaCancelacion?.seconds || 0));
+
+        filtrarPedidos();
+        actualizarContadorPendientes();
+      } catch (error) {
+        console.error('Error al cargar pedidos:', error);
+      }
+    }
+
+    function actualizarContadorPendientes() {
+      const contador = document.getElementById('contadorPendientes');
+      if (pedidosPendientes.length > 0) {
+        contador.textContent = pedidosPendientes.length;
+        contador.classList.remove('hidden');
+      } else {
+        contador.classList.add('hidden');
+      }
+    }
+
+    // ===== NOTIFICACIÓN DE PEDIDOS NUEVOS (tiempo real, sin recargar) =====
+    let listenerPedidosPendientes = null;
+    let primeraCargaListenerPendientes = true;
+
+    function iniciarListenerNuevosPedidos() {
+      if (listenerPedidosPendientes) return; // ya está activo, no duplicar
+
+      if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission();
+      }
+
+      listenerPedidosPendientes = db.collection('pedidos').where('estado', '==', 'pendiente')
+        .onSnapshot(snapshot => {
+          if (!primeraCargaListenerPendientes) {
+            snapshot.docChanges().forEach(change => {
+              if (change.type === 'added') {
+                notificarPedidoNuevo({ id: change.doc.id, ...change.doc.data() });
+              }
+            });
+          }
+          primeraCargaListenerPendientes = false;
+
+          pedidosPendientes = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+          pedidosPendientes.sort((a, b) => (b.fechaCreacion?.seconds || 0) - (a.fechaCreacion?.seconds || 0));
+          filtrarPedidos();
+          actualizarContadorPendientes();
+        }, error => {
+          console.error('Error en el listener de pedidos pendientes:', error);
+        });
+    }
+
+    function reproducirSonidoAlerta() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.3);
+      } catch (error) {
+        console.error('No se pudo reproducir el sonido de alerta:', error);
+      }
+    }
+
+    function notificarPedidoNuevo(pedido) {
+      reproducirSonidoAlerta();
+
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification('📦 Nuevo pedido recibido', {
+          body: `Pedido #${pedido.numeroPedido} · $${pedido.subtotal} MXN`,
+          icon: 'images/Logo.png'
+        });
+      }
+    }
+
+    function formatearFecha(timestamp) {
+      if (!timestamp) return '—';
+      const fecha = timestamp.toDate ? timestamp.toDate() : new Date(timestamp.seconds * 1000);
+      return fecha.toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function renderizarPedidosPendientes(lista = pedidosPendientes) {
+      const contenedor = document.getElementById('listaPedidosPendientes');
+      const sinPedidosMsg = document.getElementById('sinPedidosMsg');
+
+      if (lista.length === 0) {
+        contenedor.innerHTML = '';
+        sinPedidosMsg.classList.remove('hidden');
+        return;
+      }
+      sinPedidosMsg.classList.add('hidden');
+
+      contenedor.innerHTML = lista.map(p => {
+        const productosHTML = Array.isArray(p.productos)
+          ? p.productos.map(prod => `
+              <p>
+                • ${escaparHTML(prod?.nombre)}
+                (${escaparHTML(prod?.talla)})
+                x${escaparHTML(prod?.cantidad)}
+              </p>
+            `).join('')
+          : '<p>Información de productos inválida</p>';
+
+        return `
+          <div class="bg-zinc-800 rounded-xl p-4">
+            <div class="flex justify-between items-start mb-2">
+              <p class="font-semibold text-sm">
+                Pedido #${escaparHTML(p.numeroPedido)}
+              </p>
+              <p class="text-xs text-gray-400">
+                ${escaparHTML(formatearFecha(p.fechaCreacion))}
+              </p>
+            </div>
+
+            <p class="text-xs text-gray-400 mb-2">
+              ${escaparHTML(p.direccion?.nombre || 'Sin nombre')}
+              ·
+              ${escaparHTML(p.direccion?.telefono || '')}
+            </p>
+
+            <div class="text-xs text-gray-300 mb-2 space-y-1">
+              ${productosHTML}
+            </div>
+
+            <p class="text-sm font-semibold mb-3">
+              Subtotal: $${escaparHTML(p.subtotal)} MXN
+            </p>
+
+            <div class="flex gap-2">
+              <button data-accion="ver"
+                      data-pedido-id="${escaparHTML(p.id)}"
+                      class="bg-blue-500 hover:bg-blue-600 transition text-white py-2 px-3 rounded-lg text-xs">
+                Ver
+              </button>
+
+              <button data-accion="confirmar"
+                      data-pedido-id="${escaparHTML(p.id)}"
+                      class="flex-1 bg-green-500 hover:bg-green-600 transition text-white py-2 rounded-lg text-sm font-semibold">
+                Confirmar venta
+              </button>
+
+              <button data-accion="cancelar"
+                      data-pedido-id="${escaparHTML(p.id)}"
+                      class="flex-1 bg-red-500 hover:bg-red-600 transition text-white py-2 rounded-lg text-sm font-semibold">
+                Cancelar
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      vincularAccionesPedidos(contenedor);
+    }
+
+    function renderizarHistorial(lista = pedidosHistorial) {
+      const contenedor = document.getElementById('listaPedidosHistorial');
+      const sinHistorialMsg = document.getElementById('sinHistorialMsg');
+
+      if (lista.length === 0) {
+        contenedor.innerHTML = '';
+        sinHistorialMsg.classList.remove('hidden');
+        return;
+      }
+      sinHistorialMsg.classList.add('hidden');
+
+      contenedor.innerHTML = lista.map(p => `
+        <div class="bg-zinc-800 rounded-xl p-4">
+          <div class="flex justify-between items-start mb-2">
+            <p class="font-semibold text-sm">
+              Pedido #${escaparHTML(p.numeroPedido)}
+            </p>
+            <p class="text-xs text-green-400">✓ Confirmado</p>
+          </div>
+
+          <p class="text-xs text-gray-400 mb-1">
+            ${escaparHTML(p.direccion?.nombre || 'Sin nombre')}
+          </p>
+
+          <p class="text-xs text-gray-500 mb-2">
+            Vendido: ${escaparHTML(formatearFecha(p.fechaConfirmacion))}
+          </p>
+
+          <p class="text-sm font-semibold mb-3">
+            $${escaparHTML(p.subtotal)} MXN
+          </p>
+
+          <div class="flex gap-2">
+            <button data-accion="ver"
+                    data-pedido-id="${escaparHTML(p.id)}"
+                    class="flex-1 bg-blue-500 hover:bg-blue-600 transition text-white py-2 rounded-lg text-xs">
+              Ver detalles
+            </button>
+
+            <button data-accion="deshacer"
+                    data-pedido-id="${escaparHTML(p.id)}"
+                    class="flex-1 bg-zinc-700 hover:bg-zinc-600 transition text-white py-2 rounded-lg text-xs">
+              Deshacer
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      vincularAccionesPedidos(contenedor);
+    }
+
+    // ===== INVENTARIO: AGRUPAR CANTIDADES DEL PEDIDO =====
+    // Un mismo producto puede aparecer en varias líneas (por ejemplo, tallas distintas).
+    // Agrupar evita actualizar el mismo documento varias veces con datos viejos.
+    function agruparCantidadesPedido(productos) {
+      const agrupados = new Map();
+
+      (Array.isArray(productos) ? productos : []).forEach(item => {
+        if (!item || !item.id) return;
+
+        if (!agrupados.has(item.id)) {
+          agrupados.set(item.id, {
+            productoId: item.id,
+            nombre: item.nombre || 'Producto',
+            cantidadTotal: 0,
+            porTalla: new Map()
+          });
+        }
+
+        const grupo = agrupados.get(item.id);
+        const cantidad = Number(item.cantidad) || 0;
+        const talla = item.talla || 'Única';
+
+        grupo.cantidadTotal += cantidad;
+        grupo.porTalla.set(talla, (grupo.porTalla.get(talla) || 0) + cantidad);
+      });
+
+      return agrupados;
+    }
+
+    // ===== CONFIRMAR VENTA =====
+    // Stock + estado del pedido se modifican dentro de UNA transacción.
+    // Si cualquier parte falla, Firestore no aplica ningún cambio.
+    async function confirmarVenta(pedidoId) {
+      const pedido = pedidosPendientes.find(p => p.id === pedidoId);
+      if (!pedido) return;
+
+      // Mantener la advertencia de precios actuales como información para el admin.
+      // El precio válido del pedido es el que quedó guardado al crearlo; este aviso solo
+      // informa si después se cambió el precio del catálogo.
+      const advertenciasPrecio = [];
+      let subtotalActualCatalogo = 0;
+      let pudoCalcularSubtotalActual = true;
+
+      try {
+        const idsUnicos = [...new Set((pedido.productos || []).map(item => item.id).filter(Boolean))];
+        const docs = await Promise.all(idsUnicos.map(id => db.collection('productos').doc(id).get()));
+        const productosActuales = new Map(docs.filter(doc => doc.exists).map(doc => [doc.id, doc.data()]));
+
+        for (const item of (pedido.productos || [])) {
+          const productoActual = productosActuales.get(item.id);
+          if (!productoActual) {
+            pudoCalcularSubtotalActual = false;
+            continue;
+          }
+
+          const precioActual = typeof productoActual.precio === 'number' ? productoActual.precio : item.precio;
+          subtotalActualCatalogo += precioActual * item.cantidad;
+
+          if (precioActual !== item.precio) {
+            const diferencia = precioActual - item.precio;
+            const signo = diferencia > 0 ? '+' : '';
+            advertenciasPrecio.push(
+              `"${item.nombre}": pedido $${item.precio} MXN, precio actual $${precioActual} MXN (${signo}${diferencia} c/u).`
+            );
+          }
+        }
+      } catch (error) {
+        console.error('No se pudo comparar precios actuales:', error);
+        pudoCalcularSubtotalActual = false;
+      }
+
+      let mensaje = '¿Confirmar esta venta? El stock y el estado del pedido se actualizarán juntos.';
+
+      if (advertenciasPrecio.length > 0) {
+        mensaje = '⚠️ Los precios del catálogo cambiaron desde que se creó este pedido:\n\n' +
+          advertenciasPrecio.join('\n');
+
+        if (pudoCalcularSubtotalActual) {
+          mensaje += `\n\nSubtotal del pedido: $${pedido.subtotal} MXN` +
+                     `\nSubtotal con precios actuales: $${subtotalActualCatalogo} MXN`;
+        }
+
+        mensaje += '\n\nEl pedido conservará el precio con el que fue registrado. ¿Confirmar venta?';
+      }
+
+      if (!confirm(mensaje)) return;
+
+      const pedidoRef = db.collection('pedidos').doc(pedidoId);
+      const agrupados = agruparCantidadesPedido(pedido.productos);
+
+      try {
+        await db.runTransaction(async transaction => {
+          // IMPORTANTE: todas las lecturas se hacen antes de cualquier escritura.
+          const pedidoDoc = await transaction.get(pedidoRef);
+
+          if (!pedidoDoc.exists) {
+            throw new Error('El pedido ya no existe.');
+          }
+
+          const pedidoActual = pedidoDoc.data();
+          if (pedidoActual.estado !== 'pendiente') {
+            throw new Error(`El pedido ya no está pendiente (estado actual: ${pedidoActual.estado || 'desconocido'}).`);
+          }
+
+          const snapshotsProductos = new Map();
+
+          for (const [productoId] of agrupados) {
+            const ref = db.collection('productos').doc(productoId);
+            const doc = await transaction.get(ref);
+            snapshotsProductos.set(productoId, { ref, doc });
+          }
+
+          // Después de terminar TODAS las lecturas, validamos y escribimos.
+          for (const [productoId, grupo] of agrupados) {
+            const entrada = snapshotsProductos.get(productoId);
+
+            if (!entrada || !entrada.doc.exists) {
+              throw new Error(`El producto "${grupo.nombre}" ya no existe en el catálogo.`);
+            }
+
+            const productoData = entrada.doc.data();
+
+            // Productos actuales con tallas/stock por talla.
+            if (Array.isArray(productoData.tallas) &&
+                productoData.tallas.length > 0 &&
+                typeof productoData.tallas[0] === 'object') {
+
+              for (const [nombreTalla, cantidadPedida] of grupo.porTalla) {
+                const tallaActual = productoData.tallas.find(t => t.nombre === nombreTalla);
+
+                if (!tallaActual) {
+                  throw new Error(`La talla "${nombreTalla}" de "${grupo.nombre}" ya no existe.`);
+                }
+
+                const stockActual = Number(tallaActual.stock) || 0;
+                if (stockActual < cantidadPedida) {
+                  throw new Error(
+                    `Stock insuficiente de "${grupo.nombre}" (${nombreTalla}). ` +
+                    `Disponible: ${stockActual}; pedido: ${cantidadPedida}.`
+                  );
+                }
+              }
+
+              const nuevasTallas = productoData.tallas.map(t => ({
+                ...t,
+                stock: (Number(t.stock) || 0) - (grupo.porTalla.get(t.nombre) || 0)
+              }));
+
+              transaction.update(entrada.ref, { tallas: nuevasTallas });
+
+            } else {
+              // Compatibilidad con productos antiguos que usaban "stock" directo.
+              const stockActual = Number(productoData.stock) || 0;
+
+              if (stockActual < grupo.cantidadTotal) {
+                throw new Error(
+                  `Stock insuficiente de "${grupo.nombre}". ` +
+                  `Disponible: ${stockActual}; pedido: ${grupo.cantidadTotal}.`
+                );
+              }
+
+              transaction.update(entrada.ref, {
+                stock: stockActual - grupo.cantidadTotal
+              });
+            }
+          }
+
+          transaction.update(pedidoRef, {
+            estado: 'confirmado',
+            fechaConfirmacion: firebase.firestore.FieldValue.serverTimestamp()
+          });
+        });
+
+        await cargarPedidos();
+        await cargarListaProductos();
+
+      } catch (error) {
+        console.error('Error en transacción de confirmación:', error);
+        alert('No se pudo confirmar la venta. No se descontó ningún stock.\n\n' + error.message);
+      }
+    }
+
+    // ===== DESHACER CONFIRMACIÓN =====
+    // También es transaccional: reponer stock y volver el pedido a pendiente sucede junto.
+    async function deshacerConfirmacion(pedidoId) {
+      if (!confirm('¿Deshacer esta confirmación? El stock se repondrá y el pedido volverá a pendiente.')) return;
+
+      const pedido = pedidosHistorial.find(p => p.id === pedidoId);
+      if (!pedido) return;
+
+      const pedidoRef = db.collection('pedidos').doc(pedidoId);
+      const agrupados = agruparCantidadesPedido(pedido.productos);
+
+      try {
+        await db.runTransaction(async transaction => {
+          // Todas las lecturas primero.
+          const pedidoDoc = await transaction.get(pedidoRef);
+
+          if (!pedidoDoc.exists) {
+            throw new Error('El pedido ya no existe.');
+          }
+
+          const pedidoActual = pedidoDoc.data();
+          if (pedidoActual.estado !== 'confirmado') {
+            throw new Error(`El pedido ya no está confirmado (estado actual: ${pedidoActual.estado || 'desconocido'}).`);
+          }
+
+          const snapshotsProductos = new Map();
+
+          for (const [productoId] of agrupados) {
+            const ref = db.collection('productos').doc(productoId);
+            const doc = await transaction.get(ref);
+            snapshotsProductos.set(productoId, { ref, doc });
+          }
+
+          // Validar primero que podamos reponer TODO el pedido.
+          for (const [productoId, grupo] of agrupados) {
+            const entrada = snapshotsProductos.get(productoId);
+
+            if (!entrada || !entrada.doc.exists) {
+              throw new Error(
+                `No se puede deshacer: el producto "${grupo.nombre}" ya no existe. ` +
+                'El pedido permanecerá confirmado para no desajustar el inventario.'
+              );
+            }
+
+            const productoData = entrada.doc.data();
+
+            if (Array.isArray(productoData.tallas) &&
+                productoData.tallas.length > 0 &&
+                typeof productoData.tallas[0] === 'object') {
+
+              for (const [nombreTalla] of grupo.porTalla) {
+                const existeTalla = productoData.tallas.some(t => t.nombre === nombreTalla);
+                if (!existeTalla) {
+                  throw new Error(
+                    `No se puede deshacer: la talla "${nombreTalla}" de "${grupo.nombre}" ya no existe.`
+                  );
+                }
+              }
+            }
+          }
+
+          // Una vez validado todo, reponer existencias.
+          for (const [productoId, grupo] of agrupados) {
+            const entrada = snapshotsProductos.get(productoId);
+            const productoData = entrada.doc.data();
+
+            if (Array.isArray(productoData.tallas) &&
+                productoData.tallas.length > 0 &&
+                typeof productoData.tallas[0] === 'object') {
+
+              const nuevasTallas = productoData.tallas.map(t => ({
+                ...t,
+                stock: (Number(t.stock) || 0) + (grupo.porTalla.get(t.nombre) || 0)
+              }));
+
+              transaction.update(entrada.ref, { tallas: nuevasTallas });
+
+            } else {
+              const stockActual = Number(productoData.stock) || 0;
+              transaction.update(entrada.ref, {
+                stock: stockActual + grupo.cantidadTotal
+              });
+            }
+          }
+
+          transaction.update(pedidoRef, {
+            estado: 'pendiente',
+            fechaConfirmacion: firebase.firestore.FieldValue.delete()
+          });
+        });
+
+        await cargarPedidos();
+        await cargarListaProductos();
+
+      } catch (error) {
+        console.error('Error en transacción al deshacer:', error);
+        alert('No se pudo deshacer la confirmación. No se modificó ningún stock.\n\n' + error.message);
+      }
+    }
+
+    function renderizarCancelados(lista = pedidosCancelados) {
+      const contenedor = document.getElementById('listaPedidosCancelados');
+      const sinCanceladosMsg = document.getElementById('sinCanceladosMsg');
+
+      if (lista.length === 0) {
+        contenedor.innerHTML = '';
+        sinCanceladosMsg.classList.remove('hidden');
+        return;
+      }
+      sinCanceladosMsg.classList.add('hidden');
+
+      contenedor.innerHTML = lista.map(p => `
+        <div class="bg-zinc-800 rounded-xl p-4 opacity-70">
+          <div class="flex justify-between items-start mb-2">
+            <p class="font-semibold text-sm">
+              Pedido #${escaparHTML(p.numeroPedido)}
+            </p>
+            <p class="text-xs text-red-400">✕ Cancelado</p>
+          </div>
+
+          <p class="text-xs text-gray-400 mb-1">
+            ${escaparHTML(p.direccion?.nombre || 'Sin nombre')}
+          </p>
+
+          <p class="text-xs text-gray-500 mb-2">
+            Creado: ${escaparHTML(formatearFecha(p.fechaCreacion))}
+          </p>
+
+          <p class="text-sm font-semibold mb-2">
+            $${escaparHTML(p.subtotal)} MXN
+          </p>
+
+          <button data-accion="ver"
+                  data-pedido-id="${escaparHTML(p.id)}"
+                  class="w-full bg-blue-500 hover:bg-blue-600 transition text-white py-2 rounded-lg text-xs">
+            Ver detalles
+          </button>
+        </div>
+      `).join('');
+
+      vincularAccionesPedidos(contenedor);
+    }
+
+    async function cancelarPedido(pedidoId) {
+      if (!confirm('¿Cancelar este pedido? No se descontará stock ya que no se había confirmado.')) return;
+
+      try {
+        await db.collection('pedidos').doc(pedidoId).update({
+          estado: 'cancelado',
+          fechaCancelacion: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        await cargarPedidos();
+      } catch (error) {
+        alert('Error al cancelar: ' + error.message);
+      }
+    }
+
+    // ===== MODAL DE DETALLES =====
+    let pedidoActualDetalle = null;
+
+    function verDetallePedido(p) {
+      pedidoActualDetalle = p;
+      const d = p.direccion || {};
+      const contenido = document.getElementById('contenidoDetallePedido');
+
+      const productosHTML = Array.isArray(p.productos)
+        ? p.productos.map(prod => {
+            const precio = Number(prod?.precio) || 0;
+            const cantidad = Number(prod?.cantidad) || 0;
+
+            return `
+              <p class="text-sm">
+                • ${escaparHTML(prod?.nombre)}
+                (${escaparHTML(prod?.talla)})
+                x${escaparHTML(prod?.cantidad)}
+                — $${escaparHTML(precio * cantidad)} MXN
+              </p>
+            `;
+          }).join('')
+        : '<p class="text-sm text-red-400">Información de productos inválida</p>';
+
+      contenido.innerHTML = `
+        <div class="mb-4">
+          <p class="text-sm text-gray-400">Número de pedido</p>
+          <p class="text-lg font-bold">#${escaparHTML(p.numeroPedido)}</p>
+        </div>
+
+        <div class="mb-4">
+          <p class="text-sm text-gray-400 mb-1">Productos</p>
+          ${productosHTML}
+          <p class="text-sm font-semibold mt-2">
+            Subtotal: $${escaparHTML(p.subtotal)} MXN
+          </p>
+        </div>
+
+        <div class="mb-4 bg-zinc-800 rounded-lg p-3">
+          <p class="text-sm text-gray-400 mb-1">Dirección de envío</p>
+          <p class="text-sm font-medium">${escaparHTML(d.nombre || '—')}</p>
+          <p class="text-sm text-gray-300">${escaparHTML(d.telefono || '—')}</p>
+          <p class="text-sm text-gray-300">
+            ${escaparHTML(d.calle || '')}, ${escaparHTML(d.colonia || '')}
+          </p>
+          <p class="text-sm text-gray-300">
+            ${escaparHTML(d.ciudad || '')}, ${escaparHTML(d.estado || '')},
+            CP ${escaparHTML(d.cp || '')}
+          </p>
+          ${d.referencias
+            ? `<p class="text-xs text-gray-500 mt-1">Ref: ${escaparHTML(d.referencias)}</p>`
+            : ''}
+        </div>
+
+        <div class="text-xs text-gray-500 space-y-1">
+          <p>
+            Correo cliente:
+            ${escaparHTML(p.usuarioEmail || 'Invitado (sin sesión)')}
+          </p>
+
+          <p>
+            Creado: ${escaparHTML(formatearFecha(p.fechaCreacion))}
+          </p>
+
+          ${p.fechaConfirmacion
+            ? `<p>Confirmado: ${escaparHTML(formatearFecha(p.fechaConfirmacion))}</p>`
+            : ''}
+
+          ${p.fechaCancelacion
+            ? `<p>Cancelado: ${escaparHTML(formatearFecha(p.fechaCancelacion))}</p>`
+            : ''}
+        </div>
+      `;
+
+      document.getElementById('modalDetallePedido').classList.remove('hidden');
+      document.getElementById('modalDetallePedido').classList.add('flex');
+    }
+
+    function cerrarModalDetalle() {
+      document.getElementById('modalDetallePedido').classList.add('hidden');
+      document.getElementById('modalDetallePedido').classList.remove('flex');
+    }
+
+    async function descargarReciboImagen() {
+      if (!pedidoActualDetalle) return;
+      const p = pedidoActualDetalle;
+      const d = p.direccion || {};
+
+      document.getElementById('reciboNumero').textContent = `#${p.numeroPedido}`;
+      document.getElementById('reciboProductos').innerHTML = (Array.isArray(p.productos) ? p.productos : []).map(prod => {
+        const precio = Number(prod?.precio) || 0;
+        const cantidad = Number(prod?.cantidad) || 0;
+
+        return `
+          <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+            <span>
+              ${escaparHTML(prod?.nombre)}
+              (${escaparHTML(prod?.talla)})
+              x${escaparHTML(prod?.cantidad)}
+            </span>
+            <span>$${escaparHTML(precio * cantidad)}</span>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('reciboTotal').textContent = `$${p.subtotal} MXN`;
+      document.getElementById('reciboNombre').textContent = d.nombre || '';
+      document.getElementById('reciboDireccion').textContent =
+        `${d.calle || ''}, ${d.colonia || ''}, ${d.ciudad || ''}, ${d.estado || ''}, CP ${d.cp || ''}`;
+
+      const elemento = document.getElementById('reciboParaImagen');
+      elemento.style.top = '0';
+      elemento.style.left = '0';
+      elemento.style.zIndex = '-1';
+
+      try {
+        const canvas = await html2canvas(elemento, { scale: 2, backgroundColor: '#ffffff' });
+
+        canvas.toBlob(async (blob) => {
+          const nombreArchivo = `pedido-${p.numeroPedido}.png`;
+          const archivo = new File([blob], nombreArchivo, { type: 'image/png' });
+
+          // iOS (Safari/Chrome) no soporta descarga forzada de archivos.
+          // Usamos la función nativa de "Compartir" cuando está disponible (también permite mandarlo directo por WhatsApp).
+          if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+            try {
+              await navigator.share({
+                files: [archivo],
+                title: `Pedido #${p.numeroPedido}`,
+                text: `Comprobante de tu pedido #${p.numeroPedido}`
+              });
+            } catch (errorShare) {
+              // El usuario canceló el compartir, no es un error real
+            }
+          } else {
+            const esIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+
+            if (esIOS) {
+              // Respaldo en iOS: abre la imagen en una pestaña nueva para guardarla con "mantener presionado"
+              const url = URL.createObjectURL(blob);
+              const ventana = window.open();
+              if (ventana) {
+                ventana.document.write(`
+                  <body style="margin:0;background:#000;display:flex;align-items:center;justify-content:center;min-height:100vh;">
+                    <img src="${url}" style="max-width:100%;height:auto;">
+                  </body>
+                `);
+              } else {
+                alert('Permite ventanas emergentes para ver la imagen, o mantén presionada la imagen del recibo para guardarla.');
+              }
+            } else {
+              // Desktop: descarga normal
+              const link = document.createElement('a');
+              link.download = nombreArchivo;
+              link.href = canvas.toDataURL('image/png');
+              link.click();
+            }
+          }
+        }, 'image/png');
+      } catch (error) {
+        alert('Error al generar la imagen: ' + error.message);
+      } finally {
+        elemento.style.top = '-9999px';
+        elemento.style.left = '-9999px';
+      }
+    }
+  </script>
+
+</body>
+</html>

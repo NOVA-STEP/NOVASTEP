@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Catálogo 2026 EPHEMERAL - Ropa deportiva exclusiva con calidad y estilo.">
+
+  <meta property="og:title" content="EPHEMERAL - Catálogo 2026">
+  <meta property="og:description" content="Ropa deportiva exclusiva con calidad y estilo.">
+  <meta property="og:image" content="https://nova-step.github.io/NOVASTEP/images/LogoCompleto.png">
+  <meta property="og:url" content="https://nova-step.github.io/NOVASTEP/listado.html">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="EPHEMERAL - Catálogo 2026">
+  <meta name="twitter:description" content="Ropa deportiva exclusiva con calidad y estilo.">
+  <meta name="twitter:image" content="https://nova-step.github.io/NOVASTEP/images/LogoCompleto.png">
+  <title>Listado - EPHEMERAL</title>
+  <link rel="icon" type="image/png" href="images/Logo.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .sidebar-scroll::-webkit-scrollbar { width: 4px; }
+    .sidebar-scroll::-webkit-scrollbar-thumb { background: #444; border-radius: 4px; }
+  </style>
+
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+
+  <script>
+   const firebaseConfig = {
+  apiKey: "AIzaSyBRiwMJXARmUwZqbqYNo6ZxUKpUsPUIZrw",
+  authDomain: "novastep-9d70a.firebaseapp.com",
+  projectId: "novastep-9d70a",
+  storageBucket: "novastep-9d70a.firebasestorage.app",
+  messagingSenderId: "517930053628",
+  appId: "1:517930053628:web:5665320fc70779963f8c79"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const auth = firebase.auth();
+  </script>
+</head>
+
+<body class="bg-black text-white min-h-screen flex flex-col">
+
+  <!-- HEADER (igual en todas las páginas: sidebar, buscador+botón, carrito, admin) -->
+  <header class="bg-white shadow-md py-4 border-b border-zinc-800 fixed top-0 left-0 right-0 z-40 md:pl-16">
+    <div class="max-w-7xl mx-auto flex items-center justify-between px-4 gap-4">
+
+      <button id="btnMenuMovil" class="md:hidden text-black text-2xl">☰</button>
+
+      <div class="flex-1 flex justify-center">
+        <a href="index.html">
+          <img src="images/LogoCompleto.png" alt="Logo EPHEMERAL" class="h-12 object-contain cursor-pointer">
+        </a>
+      </div>
+
+      <div class="flex items-center gap-4">
+        <div class="relative hidden sm:flex items-center">
+          <input id="inputBuscador"
+                 type="text"
+                 placeholder="Buscar..."
+                 class="border border-gray-300 rounded-l-lg px-3 py-2 text-black text-sm w-32 md:w-56 focus:outline-none focus:ring-2 focus:ring-black"
+                oninput="sincronizarBusqueda(this.value)"
+                 onfocus="filtrarProductos()"
+                 onkeydown="if(event.key==='Enter'){event.preventDefault(); irABuscar();}">
+          <button onclick="irABuscar()" class="bg-black text-white px-3 py-2 rounded-r-lg text-sm hover:bg-zinc-800 transition" title="Buscar">
+            🔍
+          </button>
+          <div id="sugerenciasBuscador" class="hidden absolute top-full mt-1 left-0 w-72 bg-white rounded-lg shadow-xl max-h-80 overflow-y-auto z-50"></div>
+        </div>
+        <a href="admin.html" id="linkAdmin" class="hidden text-black text-xl" title="Panel Admin">⚙️</a>
+        <button onclick="toggleCarrito()" class="relative text-black text-2xl">
+          🛒
+          <span id="contadorCarrito" class="absolute -top-2 -right-2 bg-green-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">0</span>
+        </button>
+      </div>
+
+    </div>
+
+    <!-- Buscador móvil -->
+    <div class="sm:hidden px-4 mt-3 relative flex items-center gap-2">
+      <input id="inputBuscadorMovil"
+             type="text"
+             placeholder="Buscar productos..."
+             class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-black text-sm focus:outline-none focus:ring-2 focus:ring-black"
+            oninput="sincronizarBusqueda(this.value)"
+             onfocus="filtrarProductos()"
+             onkeydown="if(event.key==='Enter'){event.preventDefault(); irABuscar();}">
+      <button onclick="irABuscar()" class="bg-black text-white px-3 py-2 rounded-lg text-sm" title="Buscar">🔍</button>
+      <div id="sugerenciasBuscadorMovil" class="hidden absolute top-full mt-1 left-4 right-4 bg-white rounded-lg shadow-xl max-h-72 overflow-y-auto z-50"></div>
+    </div>
+  </header>
+
+  <div class="flex flex-1 md:pl-16 pt-32 sm:pt-20">
+
+    <!-- SIDEBAR CATEGORÍAS (hover en desktop) -->
+    <aside id="sidebar" class="hidden md:flex group fixed top-0 left-0 h-screen w-16 hover:w-56 bg-white border-r border-gray-200 p-4 sidebar-scroll overflow-y-auto overflow-x-hidden transition-all duration-300 flex-col z-50">
+      <div class="flex md:group-hover:hidden justify-center items-center h-12 mb-4">
+        <span class="text-2xl text-black">☰</span>
+      </div>
+      <h2 class="text-sm font-semibold text-gray-500 uppercase mb-4 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+        Categorías
+      </h2>
+      <ul id="listaCategorias" class="space-y-2 hidden group-hover:block">
+        <li>
+          <button onclick="filtrarCategoria('todos')" data-cat="todos" class="categoria-btn w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 transition text-sm font-medium bg-gray-100 text-black whitespace-nowrap">
+            Todos
+          </button>
+        </li>
+        <li id="liFavoritosDesktop" style="display: none;">
+          <button onclick="mostrarFavoritos()" data-cat="favoritos" class="categoria-btn w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 transition text-sm font-medium text-black whitespace-nowrap">
+            ❤️ Favoritos
+          </button>
+        </li>
+      </ul>
+
+      <div class="mt-auto pt-4 border-t border-gray-200">
+        <button id="btnLogin" onclick="iniciarSesionGoogle()" class="w-full flex items-center gap-3 px-1 py-2 rounded-lg hover:bg-gray-100 transition text-sm font-medium text-black whitespace-nowrap">
+          <span class="text-xl">👤</span>
+          <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-200">Iniciar sesión</span>
+        </button>
+        <div id="usuarioInfo" class="hidden items-center gap-2 px-1 py-2 cursor-pointer" onclick="window.location.href='cuenta.html'">
+          <img id="fotoUsuario" class="w-8 h-8 rounded-full flex-shrink-0" src="">
+          <div class="whitespace-nowrap overflow-hidden opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+            <p id="nombreUsuario" class="text-xs font-medium text-black truncate"></p>
+            <span class="text-xs text-gray-500 hover:underline">Mi cuenta</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Sidebar móvil -->
+    <div id="sidebarMovil" class="hidden fixed inset-0 bg-black/70 z-50 md:hidden" onclick="toggleMenuMovil()">
+      <aside class="w-64 bg-zinc-900 h-full p-4 overflow-y-auto flex flex-col" onclick="event.stopPropagation()">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-sm font-semibold text-gray-400 uppercase">Categorías</h2>
+          <button onclick="toggleMenuMovil()" class="text-white text-xl">✕</button>
+        </div>
+        <ul id="listaCategoriasMovil" class="space-y-2"></ul>
+
+        <div class="mt-auto pt-4 border-t border-zinc-700">
+          <button id="btnLoginMovil" onclick="iniciarSesionGoogle()" class="w-full text-left px-3 py-2 rounded-lg hover:bg-zinc-800 transition text-sm font-medium text-white">
+            👤 Iniciar sesión
+          </button>
+          <div id="usuarioInfoMovil" class="hidden items-center gap-2 px-3 py-2 cursor-pointer" onclick="window.location.href='cuenta.html'">
+            <img id="fotoUsuarioMovil" class="w-8 h-8 rounded-full flex-shrink-0" src="">
+            <div class="overflow-hidden">
+              <p id="nombreUsuarioMovil" class="text-xs font-medium text-white truncate"></p>
+              <span class="text-xs text-gray-400 hover:underline">Mi cuenta</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="flex-1 p-6">
+
+      <!-- Filtro por sección: "Todos" fijo en el HTML, el resto (fijas + personalizadas)
+           se genera dinámicamente en generarBotonesSeccion() -->
+      <div id="filtrosSeccion" class="flex gap-2 flex-wrap mb-5">
+        <button onclick="filtrarSeccion('todos')" data-sec="todos" class="seccion-btn px-4 py-2 rounded-full text-sm font-medium bg-white text-black transition">
+          Todos
+        </button>
+      </div>
+
+      <div id="productos-container" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4"></div>
+      <p id="sinResultados" class="hidden text-center text-gray-500 mt-10">No se encontraron productos.</p>
+    </main>
+
+  </div>
+
+  <!-- CARRITO LATERAL -->
+  <div id="carritoOverlay" class="hidden fixed inset-0 bg-black/70 z-50" onclick="toggleCarrito()">
+    <div class="absolute right-0 top-0 w-full sm:w-96 h-full bg-zinc-900 p-6 overflow-y-auto" onclick="event.stopPropagation()">
+      <div class="flex justify-between items-center mb-6">
+        <h2 class="text-xl font-bold">Tu Carrito</h2>
+        <button onclick="toggleCarrito()" class="text-2xl">✕</button>
+      </div>
+
+      <div id="carritoItems" class="space-y-4"></div>
+
+      <p id="carritoVacio" class="text-gray-500 text-center mt-6">Tu carrito está vacío</p>
+
+      <div id="carritoTotal" class="hidden mt-6 border-t border-zinc-700 pt-4">
+        <div class="flex justify-between text-lg font-semibold mb-4">
+          <span>Total:</span>
+          <span id="totalPrecio">$0 MXN</span>
+        </div>
+        <button onclick="window.location.href='pedido.html'" class="w-full bg-green-500 hover:bg-green-600 transition text-white py-3 rounded-lg font-semibold">
+          Finalizar pedido
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="bg-white text-black border-t border-gray-200">
+    <div class="max-w-7xl mx-auto px-4 py-4 grid grid-cols-1 md:grid-cols-3 items-center text-center gap-3">
+      <div class="flex justify-center md:justify-start">
+        <img src="images/Logo.png" alt="Logo EPHEMERAL" class="h-8 object-contain">
+      </div>
+      <div>
+        <h3 class="text-sm font-semibold tracking-wide">EPHEMERAL</h3>
+        <p class="text-xs text-gray-600">Calidad • Estilo • Exclusividad</p>
+        <div class="mt-1 flex items-center justify-center gap-2">
+          <a href="https://instagram.com/ephemeral_gym_clothes" target="_blank" rel="noopener noreferrer" class="flex items-center gap-1 group transition">
+            <img src="images/LogoInsta.png" alt="Instagram EPHEMERAL" class="h-4 w-4 object-contain">
+            <span class="text-xs text-gray-700 font-medium border-b border-transparent group-hover:border-black transition duration-300">
+              ephemeral_gym_clothes
+            </span>
+          </a>
+        </div>
+
+        <div class="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-gray-500">
+          <a href="politicas.html#envios" class="hover:text-black hover:underline">Envíos</a>
+          <span>·</span>
+          <a href="politicas.html#cambios" class="hover:text-black hover:underline">Cambios y devoluciones</a>
+          <span>·</span>
+          <a href="politicas.html#privacidad" class="hover:text-black hover:underline">Privacidad</a>
+          <span>·</span>
+          <a href="politicas.html" class="hover:text-black hover:underline">Términos</a>
+        </div>
+      </div>
+      <div class="flex justify-center md:justify-end">
+        <img src="images/LogoLetras.png" alt="Logo letras EPHEMERAL" class="h-8 object-contain">
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    let todosLosProductos = [];
+    let carrito = JSON.parse(sessionStorage.getItem('carrito')) || [];
+    let categoriaActiva = 'todos';
+    let seccionActiva = 'todos';
+    let modoFavoritos = false;
+    let usuarioActual = null;
+    let favoritosUsuario = [];
+    let seccionesPersonalizadas = []; // [{id, nombre, clave}] cargadas desde Firestore
+
+    const SECCIONES_FIJAS = [
+      { clave: 'hombre', nombre: 'Hombre' },
+      { clave: 'mujer', nombre: 'Mujer' },
+      { clave: 'accesorios', nombre: 'Accesorios' }
+    ];
+
+    // Compatibilidad con productos viejos (campo "seccion" string) y arreglo del valor
+    // viejo "accesorio" (singular) -> "accesorios" (plural, el que usa el resto del sitio).
+    function normalizarClaveSeccion(clave) {
+      return clave === 'accesorio' ? 'accesorios' : clave;
+    }
+
+    function obtenerSeccionesDeProducto(producto) {
+      const arr = Array.isArray(producto.secciones)
+        ? producto.secciones
+        : (producto.seccion ? [producto.seccion] : []);
+      return arr.map(normalizarClaveSeccion);
+    }
+
+    // ===== CARGA INICIAL =====
+    async function cargarProductos() {
+      try {
+        const [snapshotProductos, snapshotSecciones] = await Promise.all([
+          db.collection('productos').get(),
+          db.collection('secciones').get()
+        ]);
+        todosLosProductos = snapshotProductos.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        seccionesPersonalizadas = snapshotSecciones.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        generarCategorias();
+        generarBotonesSeccion();
+        leerParametrosURL();
+        filtrarProductos();
+        actualizarCarritoUI();
+      } catch (error) {
+        console.error('Error al cargar productos:', error);
+      }
+    }
+
+    // Genera los botones de sección: fijas (Hombre/Mujer/Accesorios) + las personalizadas
+    // que el admin haya creado (ej. "Nuevo Drop"). "Todos" ya está fijo en el HTML.
+    function generarBotonesSeccion() {
+      const contenedor = document.getElementById('filtrosSeccion');
+      const todasLasSecciones = [
+        ...SECCIONES_FIJAS,
+        ...seccionesPersonalizadas.map(s => ({ clave: s.clave, nombre: s.nombre }))
+      ];
+
+      todasLasSecciones.forEach(s => {
+        contenedor.insertAdjacentHTML('beforeend', `
+          <button onclick="filtrarSeccion('${s.clave}')" data-sec="${s.clave}" class="seccion-btn px-4 py-2 rounded-full text-sm font-medium bg-zinc-800 text-white transition">
+            ${s.nombre}
+          </button>`);
+      });
+    }
+
+    // Lee ?categoria=, ?seccion= y ?buscar= de la URL (así index.html y producto.html
+    // pueden mandar aquí con un filtro ya aplicado)
+    function leerParametrosURL() {
+      const params = new URLSearchParams(window.location.search);
+      const cat = params.get('categoria');
+      const sec = params.get('seccion');
+      const buscar = params.get('buscar');
+      const favoritos = params.get('favoritos');
+
+      if (buscar) {
+        document.getElementById('inputBuscador').value = buscar;
+        document.getElementById('inputBuscadorMovil').value = buscar;
+      }
+      if (sec) seccionActiva = sec;
+      if (cat) categoriaActiva = cat;
+      if (favoritos === '1') modoFavoritos = true;
+
+      marcarCategoriaActiva(modoFavoritos ? 'favoritos' : categoriaActiva);
+      marcarSeccionActiva(seccionActiva);
+    }
+
+    function generarCategorias() {
+      const categorias = [...new Set(todosLosProductos.map(p => p.categoria))];
+      const listaDesktop = document.getElementById('listaCategorias');
+      const listaMovil = document.getElementById('listaCategoriasMovil');
+
+      let htmlMovil = `<li><button onclick="filtrarCategoria('todos'); toggleMenuMovil()" data-cat="todos" class="categoria-btn-movil w-full text-left px-3 py-2 rounded-lg bg-white text-black transition text-sm font-medium">Todos</button></li>
+        <li id="liFavoritosMovil" style="display: none;"><button onclick="mostrarFavoritos(); toggleMenuMovil()" data-cat="favoritos" class="categoria-btn-movil w-full text-left px-3 py-2 rounded-lg bg-transparent hover:bg-zinc-800 transition text-sm font-medium text-white">❤️ Favoritos</button></li>`;
+
+      categorias.forEach(cat => {
+        const nombreBonito = cat.charAt(0).toUpperCase() + cat.slice(1);
+        listaDesktop.innerHTML += `
+          <li>
+            <button onclick="filtrarCategoria('${cat}')" data-cat="${cat}" class="categoria-btn w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 transition text-sm font-medium text-black">
+              ${nombreBonito}
+            </button>
+          </li>`;
+        htmlMovil += `
+          <li>
+            <button onclick="filtrarCategoria('${cat}'); toggleMenuMovil()" data-cat="${cat}" class="categoria-btn-movil w-full text-left px-3 py-2 rounded-lg bg-transparent hover:bg-zinc-800 transition text-sm font-medium text-white">
+              ${nombreBonito}
+            </button>
+          </li>`;
+      });
+
+      listaMovil.innerHTML = htmlMovil;
+      actualizarVisibilidadFavoritos();
+    }
+
+    // ===== FILTROS (categoría + sección se combinan; búsqueda y favoritos los sustituyen) =====
+    function marcarCategoriaActiva(categoria) {
+      document.querySelectorAll('.categoria-btn').forEach(btn => {
+        btn.classList.remove('bg-gray-100');
+        if (btn.dataset.cat === categoria) btn.classList.add('bg-gray-100');
+      });
+      document.querySelectorAll('.categoria-btn-movil').forEach(btn => {
+        btn.classList.remove('bg-white', 'text-black');
+        btn.classList.add('bg-transparent', 'text-white');
+        if (btn.dataset.cat === categoria) {
+          btn.classList.remove('bg-transparent', 'text-white');
+          btn.classList.add('bg-white', 'text-black');
+        }
+      });
+    }
+
+    function marcarSeccionActiva(seccion) {
+      document.querySelectorAll('.seccion-btn').forEach(btn => {
+        btn.classList.remove('bg-white', 'text-black');
+        btn.classList.add('bg-zinc-800', 'text-white');
+        if (btn.dataset.sec === seccion) {
+          btn.classList.remove('bg-zinc-800', 'text-white');
+          btn.classList.add('bg-white', 'text-black');
+        }
+      });
+    }
+
+    function filtrarCategoria(categoria) {
+      categoriaActiva = categoria;
+      modoFavoritos = false;
+      limpiarBusqueda();
+      marcarCategoriaActiva(categoria);
+      filtrarProductos();
+    }
+
+    function filtrarSeccion(seccion) {
+      seccionActiva = seccion;
+      modoFavoritos = false;
+      limpiarBusqueda();
+      marcarSeccionActiva(seccion);
+      filtrarProductos();
+    }
+
+    function mostrarFavoritos() {
+      if (!usuarioActual) {
+        alert('Inicia sesión para ver tus favoritos.');
+        return;
+      }
+      modoFavoritos = true;
+      limpiarBusqueda();
+      marcarCategoriaActiva('favoritos');
+      filtrarProductos();
+    }
+
+    function limpiarBusqueda() {
+      document.getElementById('inputBuscador').value = '';
+      document.getElementById('inputBuscadorMovil').value = '';
+      ocultarSugerencias();
+    }
+
+    function normalizarTexto(str) {
+      return str.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function obtenerTextoBusqueda() {
+      return document.getElementById('inputBuscador').value ||
+             document.getElementById('inputBuscadorMovil').value || '';
+    }
+
+    function sincronizarBusqueda(valor) {
+  document.getElementById('inputBuscador').value = valor;
+  document.getElementById('inputBuscadorMovil').value = valor;
+  filtrarProductos();
+}
+
+    // Botón 🔍: si ya estamos en listado.html, solo confirma el filtro y oculta sugerencias.
+    // Esta misma función se reutilizará en index.html/producto.html para MANDAR a listado.html.
+    function irABuscar() {
+      const texto = obtenerTextoBusqueda().trim();
+      ocultarSugerencias();
+      if (!texto) return;
+      filtrarProductos();
+    }
+
+    function filtrarProductos() {
+      const textoBusquedaCrudo = obtenerTextoBusqueda();
+      const textoBusqueda = normalizarTexto(textoBusquedaCrudo);
+
+      let filtrados = todosLosProductos;
+
+      if (textoBusqueda) {
+        filtrados = filtrados.filter(p => normalizarTexto(p.nombre).includes(textoBusqueda));
+        mostrarSugerencias(filtrados, textoBusqueda);
+      } else {
+        ocultarSugerencias();
+        if (modoFavoritos) {
+          filtrados = filtrados.filter(p => favoritosUsuario.includes(p.id));
+        } else {
+          if (seccionActiva !== 'todos') {
+            filtrados = filtrados.filter(p => obtenerSeccionesDeProducto(p).includes(seccionActiva));
+          }
+          if (categoriaActiva !== 'todos') filtrados = filtrados.filter(p => p.categoria === categoriaActiva);
+        }
+      }
+
+      renderizarProductos(filtrados);
+      actualizarURL(textoBusquedaCrudo);
+    }
+
+    function actualizarURL(textoBusqueda) {
+      const params = new URLSearchParams();
+      if (categoriaActiva !== 'todos' && !textoBusqueda) params.set('categoria', categoriaActiva);
+      if (seccionActiva !== 'todos' && !textoBusqueda) params.set('seccion', seccionActiva);
+      if (textoBusqueda) params.set('buscar', textoBusqueda);
+      const query = params.toString();
+      history.replaceState(null, '', query ? `?${query}` : window.location.pathname);
+    }
+
+    function mostrarSugerencias(filtrados, textoBusqueda) {
+      const resultados = filtrados.slice(0, 6);
+      ['sugerenciasBuscador', 'sugerenciasBuscadorMovil'].forEach(contenedorId => {
+        const contenedor = document.getElementById(contenedorId);
+        if (!contenedor) return;
+        if (resultados.length === 0) {
+          contenedor.innerHTML = `<p class="text-sm text-gray-500 p-3">Sin resultados para "${textoBusqueda}"</p>`;
+        } else {
+          contenedor.innerHTML = resultados.map(p => `
+            <div onclick="window.location.href='producto.html?id=${p.id}'"
+                 class="flex items-center gap-3 p-2 hover:bg-gray-100 cursor-pointer border-b border-gray-100 last:border-b-0">
+              <img src="${p.imagenes[0]}" class="w-10 h-10 object-cover rounded">
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-medium text-black truncate">${p.nombre}</p>
+                <p class="text-xs text-gray-500">$${p.precio} MXN</p>
+              </div>
+            </div>
+          `).join('');
+        }
+        contenedor.classList.remove('hidden');
+      });
+    }
+
+    function ocultarSugerencias() {
+      const d = document.getElementById('sugerenciasBuscador');
+      const m = document.getElementById('sugerenciasBuscadorMovil');
+      if (d) d.classList.add('hidden');
+      if (m) m.classList.add('hidden');
+    }
+
+    // ===== RENDER DE PRODUCTOS =====
+    function renderizarProductos(productos) {
+      const container = document.getElementById('productos-container');
+      const sinResultados = document.getElementById('sinResultados');
+
+      container.innerHTML = '';
+
+      if (productos.length === 0) {
+        sinResultados.classList.remove('hidden');
+        return;
+      }
+      sinResultados.classList.add('hidden');
+
+      productos.forEach(producto => {
+        const esFavorito = favoritosUsuario.includes(producto.id);
+        container.innerHTML += `
+          <div class="bg-zinc-900 rounded-xl shadow-lg p-3 hover:scale-105 transition duration-300">
+            <div class="relative cursor-pointer" onclick="window.location.href='producto.html?id=${producto.id}'">
+              <img src="${producto.imagenes[0]}"
+                   alt="${producto.nombre}"
+                   loading="lazy"
+                   class="rounded-lg mb-3 w-full h-[220px] object-cover">
+              <button onclick="event.stopPropagation(); toggleFavorito('${producto.id}', this)"
+                      class="favorito-btn absolute top-2 right-2 w-8 h-8 rounded-full bg-black/50 flex items-center justify-center text-lg">
+                ${esFavorito ? '❤️' : '🤍'}
+              </button>
+            </div>
+
+            <h3 class="text-base font-semibold truncate cursor-pointer" onclick="window.location.href='producto.html?id=${producto.id}'">${producto.nombre}</h3>
+            <p class="text-gray-400 text-sm mb-2">$${producto.precio} MXN</p>
+
+            <div class="flex gap-2">
+              <button onclick='agregarAlCarritoRapido(${JSON.stringify(producto)})' class="flex-1 bg-zinc-700 hover:bg-zinc-600 transition text-white px-2 py-2 rounded-lg text-xs font-semibold">
+                Añadir
+              </button>
+              <button onclick="window.location.href='producto.html?id=${producto.id}'" class="flex-1 bg-green-500 hover:bg-green-600 transition text-white px-2 py-2 rounded-lg text-xs font-semibold">
+                Compra ya
+              </button>
+            </div>
+          </div>`;
+      });
+    }
+
+    function agregarAlCarritoRapido(producto) {
+      let talla = 'Única';
+      let stockDisponible = producto.stock || 0;
+
+      if (producto.tallas && producto.tallas.length > 0 && typeof producto.tallas[0] === 'object') {
+        const tallaConStock = producto.tallas.find(t => t.stock > 0);
+        if (!tallaConStock) {
+          alert('Este producto no tiene stock disponible en ninguna talla.');
+          return;
+        }
+        talla = tallaConStock.nombre;
+        stockDisponible = tallaConStock.stock;
+      }
+
+      const claveUnica = `${producto.id}-${talla}`;
+      const existente = carrito.find(item => item.claveUnica === claveUnica);
+
+      if (existente) {
+        if (existente.cantidad >= stockDisponible) {
+          alert(`Ya tienes el máximo disponible (${stockDisponible}) de "${producto.nombre}" (talla ${talla}) en tu carrito.`);
+          return;
+        }
+        existente.cantidad += 1;
+      } else {
+        carrito.push({
+          id: producto.id,
+          nombre: producto.nombre,
+          precio: producto.precio,
+          imagenes: producto.imagenes,
+          talla: talla,
+          cantidad: 1,
+          claveUnica
+        });
+      }
+      guardarCarrito();
+      actualizarCarritoUI();
+      toggleCarrito();
+    }
+
+    // ===== FAVORITOS =====
+    async function cargarFavoritos() {
+      if (!usuarioActual) { favoritosUsuario = []; return; }
+      try {
+        const snapshot = await db.collection('usuarios').doc(usuarioActual.uid).collection('favoritos').get();
+        favoritosUsuario = snapshot.docs.map(doc => doc.id);
+      } catch (error) {
+        console.error('Error al cargar favoritos:', error);
+        favoritosUsuario = [];
+      }
+    }
+
+    async function toggleFavorito(productoId, btn) {
+      if (!usuarioActual) {
+        if (confirm('Necesitas iniciar sesión para guardar favoritos. ¿Iniciar sesión ahora?')) {
+          iniciarSesionGoogle();
+        }
+        return;
+      }
+
+      const ref = db.collection('usuarios').doc(usuarioActual.uid).collection('favoritos').doc(productoId);
+      const yaEsFavorito = favoritosUsuario.includes(productoId);
+
+      try {
+        if (yaEsFavorito) {
+          await ref.delete();
+          favoritosUsuario = favoritosUsuario.filter(id => id !== productoId);
+          btn.textContent = '🤍';
+        } else {
+          await ref.set({ fecha: firebase.firestore.FieldValue.serverTimestamp() });
+          favoritosUsuario.push(productoId);
+          btn.textContent = '❤️';
+        }
+        if (modoFavoritos) filtrarProductos();
+      } catch (error) {
+        alert('Error al actualizar favoritos: ' + error.message);
+      }
+    }
+
+    function actualizarVisibilidadFavoritos() {
+      const liDesktop = document.getElementById('liFavoritosDesktop');
+      const liMovil = document.getElementById('liFavoritosMovil');
+      const visible = usuarioActual ? '' : 'none';
+      if (liDesktop) liDesktop.style.display = visible;
+      if (liMovil) liMovil.style.display = visible;
+    }
+
+    // ===== CARRITO =====
+    function quitarDelCarrito(clave) {
+      carrito = carrito.filter(item => (item.claveUnica || item.id) !== clave);
+      guardarCarrito();
+      actualizarCarritoUI();
+    }
+
+    function obtenerStockLocal(productoId, talla) {
+      const producto = todosLosProductos.find(p => p.id === productoId);
+      if (!producto) return null;
+      if (producto.tallas && producto.tallas.length > 0 && typeof producto.tallas[0] === 'object') {
+        const t = producto.tallas.find(t => t.nombre === talla);
+        return t ? t.stock : 0;
+      }
+      return producto.stock || 0;
+    }
+
+    function cambiarCantidad(clave, delta) {
+      const item = carrito.find(i => (i.claveUnica || i.id) === clave);
+      if (!item) return;
+
+      if (delta > 0) {
+        const stock = obtenerStockLocal(item.id, item.talla);
+        if (stock !== null && item.cantidad >= stock) {
+          alert(`No hay más stock disponible de "${item.nombre}" (talla ${item.talla}). Stock: ${stock}.`);
+          return;
+        }
+      }
+
+      item.cantidad += delta;
+      if (item.cantidad <= 0) {
+        quitarDelCarrito(clave);
+      } else {
+        guardarCarrito();
+        actualizarCarritoUI();
+      }
+    }
+
+    function guardarCarrito() {
+      sessionStorage.setItem('carrito', JSON.stringify(carrito));
+    }
+
+    function actualizarCarritoUI() {
+      const contador = document.getElementById('contadorCarrito');
+      const totalItems = carrito.reduce((sum, item) => sum + item.cantidad, 0);
+      contador.textContent = totalItems;
+
+      const carritoItems = document.getElementById('carritoItems');
+      const carritoVacio = document.getElementById('carritoVacio');
+      const carritoTotal = document.getElementById('carritoTotal');
+
+      if (carrito.length === 0) {
+        carritoItems.innerHTML = '';
+        carritoVacio.classList.remove('hidden');
+        carritoTotal.classList.add('hidden');
+        return;
+      }
+
+      carritoVacio.classList.add('hidden');
+      carritoTotal.classList.remove('hidden');
+
+      let total = 0;
+      carritoItems.innerHTML = carrito.map(item => {
+        total += item.precio * item.cantidad;
+        return `
+          <div class="flex gap-3 items-center bg-zinc-800 rounded-lg p-3">
+            <img src="${item.imagenes[0]}" class="w-16 h-16 object-cover rounded">
+            <div class="flex-1">
+              <p class="text-sm font-medium">${item.nombre}</p>
+              <p class="text-xs text-gray-400">Talla: ${item.talla || 'Única'} · $${item.precio} MXN</p>
+              <div class="flex items-center gap-2 mt-1">
+                <button onclick="cambiarCantidad('${item.claveUnica || item.id}', -1)" class="bg-zinc-700 w-6 h-6 rounded text-sm">-</button>
+                <span class="text-sm">${item.cantidad}</span>
+                <button onclick="cambiarCantidad('${item.claveUnica || item.id}', 1)" class="bg-zinc-700 w-6 h-6 rounded text-sm">+</button>
+              </div>
+            </div>
+            <button onclick="quitarDelCarrito('${item.claveUnica || item.id}')" class="text-red-500 text-sm">✕</button>
+          </div>`;
+      }).join('');
+
+      document.getElementById('totalPrecio').textContent = `$${total} MXN`;
+    }
+
+    function toggleCarrito() {
+      document.getElementById('carritoOverlay').classList.toggle('hidden');
+    }
+
+    function toggleMenuMovil() {
+      document.getElementById('sidebarMovil').classList.toggle('hidden');
+    }
+
+    // ===== LOGIN =====
+    function iniciarSesionGoogle() {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      auth.signInWithPopup(provider).catch(error => console.error('Error al iniciar sesión:', error));
+    }
+
+    function cerrarSesionUsuario() {
+      auth.signOut();
+    }
+
+    auth.onAuthStateChanged(user => {
+      usuarioActual = user;
+
+      const linkAdmin = document.getElementById('linkAdmin');
+     if (user && [
+  "5lUaf5oBOBgjRfF19Jv5ChDi9xg1",
+  "1wUaEdGOenXCs7tWYMx7Zut1x6i2"
+].includes(user.uid)) {
+        linkAdmin.classList.remove('hidden');
+      } else {
+        linkAdmin.classList.add('hidden');
+      }
+
+      const btnLogin = document.getElementById('btnLogin');
+      const usuarioInfo = document.getElementById('usuarioInfo');
+      const fotoUsuario = document.getElementById('fotoUsuario');
+      const nombreUsuario = document.getElementById('nombreUsuario');
+
+      const btnLoginMovil = document.getElementById('btnLoginMovil');
+      const usuarioInfoMovil = document.getElementById('usuarioInfoMovil');
+      const fotoUsuarioMovil = document.getElementById('fotoUsuarioMovil');
+      const nombreUsuarioMovil = document.getElementById('nombreUsuarioMovil');
+
+      if (user) {
+        btnLogin.classList.add('hidden');
+        usuarioInfo.classList.remove('hidden');
+        usuarioInfo.classList.add('flex');
+        fotoUsuario.src = user.photoURL || 'images/Logo.png';
+        nombreUsuario.textContent = user.displayName || user.email;
+
+        btnLoginMovil.classList.add('hidden');
+        usuarioInfoMovil.classList.remove('hidden');
+        usuarioInfoMovil.classList.add('flex');
+        fotoUsuarioMovil.src = user.photoURL || 'images/Logo.png';
+        nombreUsuarioMovil.textContent = user.displayName || user.email;
+      } else {
+        btnLogin.classList.remove('hidden');
+        usuarioInfo.classList.add('hidden');
+        usuarioInfo.classList.remove('flex');
+
+        btnLoginMovil.classList.remove('hidden');
+        usuarioInfoMovil.classList.add('hidden');
+        usuarioInfoMovil.classList.remove('flex');
+
+        if (modoFavoritos) {
+          modoFavoritos = false;
+          marcarCategoriaActiva('todos');
+        }
+      }
+
+      actualizarVisibilidadFavoritos();
+      cargarFavoritos().then(() => {
+        if (todosLosProductos.length > 0) filtrarProductos();
+      });
+    });
+
+    document.getElementById('btnMenuMovil').addEventListener('click', toggleMenuMovil);
+
+    document.addEventListener('click', (e) => {
+      const dentroDesktop = document.getElementById('inputBuscador')?.parentElement.contains(e.target);
+      const dentroMovil = document.getElementById('inputBuscadorMovil')?.parentElement.contains(e.target);
+      if (!dentroDesktop && !dentroMovil) ocultarSugerencias();
+    });
+
+    window.addEventListener('DOMContentLoaded', cargarProductos);
+  </script>
+
+</body>
+</html>

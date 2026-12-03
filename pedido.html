@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Confirmar pedido - EPHEMERAL</title>
+  <link rel="icon" type="image/png" href="images/Logo.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    html, body { overflow-x: hidden; max-width: 100%; }
+    body { font-family: 'Inter', sans-serif; }
+    .sidebar-scroll::-webkit-scrollbar { width: 4px; }
+    .sidebar-scroll::-webkit-scrollbar-thumb { background: #444; border-radius: 4px; }
+  </style>
+
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+
+  <script>
+   const firebaseConfig = {
+  apiKey: "AIzaSyBRiwMJXARmUwZqbqYNo6ZxUKpUsPUIZrw",
+  authDomain: "novastep-9d70a.firebaseapp.com",
+  projectId: "novastep-9d70a",
+  storageBucket: "novastep-9d70a.firebasestorage.app",
+  messagingSenderId: "517930053628",
+  appId: "1:517930053628:web:5665320fc70779963f8c79"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const auth = firebase.auth();
+  </script>
+</head>
+
+<body class="bg-black text-white min-h-screen flex flex-col">
+
+  <!-- HEADER -->
+  <header class="bg-white shadow-md py-4 border-b border-zinc-800 fixed top-0 left-0 right-0 z-40 md:pl-16">
+    <div class="max-w-7xl mx-auto flex items-center justify-between px-4 gap-4">
+
+      <button id="btnMenuMovil" class="md:hidden text-black text-2xl">☰</button>
+
+      <div class="flex-1 flex justify-center">
+        <a href="index.html">
+          <img src="images/LogoCompleto.png"
+               alt="Logo EPHEMERAL"
+               class="h-12 object-contain cursor-pointer">
+        </a>
+      </div>
+
+      <div class="flex items-center gap-4">
+        <div class="relative flex items-center">
+          <input id="inputBuscadorPedido"
+                 type="text"
+                 placeholder="Buscar..."
+                 class="border border-gray-300 rounded-l-lg px-3 py-2 text-black text-sm w-24 sm:w-40 md:w-56 focus:outline-none focus:ring-2 focus:ring-black"
+                 onkeydown="if(event.key==='Enter'){event.preventDefault(); irABuscarPedido();}">
+          <button onclick="irABuscarPedido()"
+                  class="bg-black text-white px-3 py-2 rounded-r-lg text-sm hover:bg-zinc-800 transition"
+                  title="Buscar">
+            🔍
+          </button>
+        </div>
+
+        <a href="admin.html"
+           id="linkAdmin"
+           class="hidden text-black text-xl"
+           title="Panel Admin">⚙️</a>
+
+        <button onclick="irAResumenPedido()"
+                class="relative text-black text-2xl"
+                title="Resumen del pedido">
+          🛒
+          <span id="contadorCarritoHeader"
+                class="absolute -top-2 -right-2 bg-green-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">0</span>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- SIDEBAR PC -->
+  <aside id="sidebar"
+         class="hidden md:flex group fixed top-0 left-0 h-screen w-16 hover:w-56 bg-white border-r border-gray-200 p-4 sidebar-scroll overflow-y-auto overflow-x-hidden transition-all duration-300 flex-col z-50">
+
+    <div class="flex md:group-hover:hidden justify-center items-center h-12 mb-4">
+      <span class="text-2xl text-black">☰</span>
+    </div>
+
+    <h2 class="text-sm font-semibold text-gray-500 uppercase mb-4 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+      Menú
+    </h2>
+
+    <ul class="space-y-2 hidden group-hover:block">
+      <li>
+        <a href="listado.html"
+           class="w-full block text-left px-3 py-2 rounded-lg hover:bg-gray-100 transition text-sm font-medium text-black whitespace-nowrap">
+          ← Ver catálogo
+        </a>
+      </li>
+
+      <li>
+        <a href="index.html"
+           class="w-full block text-left px-3 py-2 rounded-lg hover:bg-gray-100 transition text-sm font-medium text-black whitespace-nowrap">
+          Inicio
+        </a>
+      </li>
+
+      <li id="liFavoritosPedidoDesktop" style="display:none;">
+        <a href="listado.html?favoritos=1"
+           class="w-full block text-left px-3 py-2 rounded-lg hover:bg-gray-100 transition text-sm font-medium text-black whitespace-nowrap">
+          ❤️ Favoritos
+        </a>
+      </li>
+    </ul>
+
+    <div class="mt-auto pt-4 border-t border-gray-200">
+      <button id="btnLoginPedido"
+              onclick="iniciarSesionGoogle()"
+              class="w-full flex items-center gap-3 px-1 py-2 rounded-lg hover:bg-gray-100 transition text-sm font-medium text-black whitespace-nowrap">
+        <span class="text-xl">👤</span>
+        <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+          Iniciar sesión
+        </span>
+      </button>
+
+      <div id="usuarioInfoPedido"
+           class="hidden items-center gap-2 px-1 py-2 cursor-pointer"
+           onclick="window.location.href='cuenta.html'">
+        <img id="fotoUsuarioPedido"
+             class="w-8 h-8 rounded-full flex-shrink-0"
+             src=""
+             alt="Usuario">
+
+        <div class="whitespace-nowrap overflow-hidden opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+          <p id="nombreUsuarioPedido" class="text-xs font-medium text-black truncate"></p>
+          <span class="text-xs text-gray-500 hover:underline">Mi cuenta</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- SIDEBAR MÓVIL -->
+  <div id="sidebarMovil"
+       class="hidden fixed inset-0 bg-black/70 z-50 md:hidden"
+       onclick="toggleMenuMovil()">
+
+    <aside class="w-64 bg-zinc-900 h-full p-4 overflow-y-auto flex flex-col"
+           onclick="event.stopPropagation()">
+
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-sm font-semibold text-gray-400 uppercase">Menú</h2>
+        <button onclick="toggleMenuMovil()" class="text-white text-xl">✕</button>
+      </div>
+
+      <a href="listado.html"
+         class="w-full block text-left px-3 py-2 rounded-lg hover:bg-zinc-800 transition text-sm font-medium text-white mb-2">
+        ← Ver catálogo
+      </a>
+
+      <a href="index.html"
+         class="w-full block text-left px-3 py-2 rounded-lg hover:bg-zinc-800 transition text-sm font-medium text-white mb-2">
+        Inicio
+      </a>
+
+      <a id="liFavoritosPedidoMovil"
+         href="listado.html?favoritos=1"
+         style="display:none;"
+         class="w-full block text-left px-3 py-2 rounded-lg hover:bg-zinc-800 transition text-sm font-medium text-white">
+        ❤️ Favoritos
+      </a>
+
+      <div class="mt-auto pt-4 border-t border-zinc-700">
+        <button id="btnLoginPedidoMovil"
+                onclick="iniciarSesionGoogle()"
+                class="w-full text-left px-3 py-2 rounded-lg hover:bg-zinc-800 transition text-sm font-medium text-white">
+          👤 Iniciar sesión
+        </button>
+
+        <div id="usuarioInfoPedidoMovil"
+             class="hidden items-center gap-2 px-3 py-2 cursor-pointer"
+             onclick="window.location.href='cuenta.html'">
+          <img id="fotoUsuarioPedidoMovil"
+               class="w-8 h-8 rounded-full flex-shrink-0"
+               src=""
+               alt="Usuario">
+
+          <div class="overflow-hidden">
+            <p id="nombreUsuarioPedidoMovil" class="text-xs font-medium text-white truncate"></p>
+            <span class="text-xs text-gray-400 hover:underline">Mi cuenta</span>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+  </div>
+
+  <div class="flex flex-1 md:pl-16 pt-20">
+  <main class="flex-1 max-w-3xl mx-auto w-full p-4 md:p-8">
+
+    <!-- VISTA: FORMULARIO DE PEDIDO -->
+    <div id="vistaFormulario">
+      <h1 class="text-2xl font-bold mb-6">Confirmar pedido</h1>
+
+      <!-- RESUMEN (editable: cantidad +/- y eliminar) -->
+      <div class="bg-zinc-900 rounded-2xl p-5 mb-6">
+        <h2 class="text-lg font-semibold mb-4">Resumen de tu pedido</h2>
+        <div id="resumenItems" class="space-y-3 mb-4"></div>
+        <div class="border-t border-zinc-700 pt-3 flex justify-between text-lg font-semibold">
+          <span>Subtotal:</span>
+          <span id="subtotalTexto">$0 MXN</span>
+        </div>
+      </div>
+
+      <!-- DIRECCIONES GUARDADAS (solo si inició sesión) -->
+      <div id="seccionDireccionesGuardadas" class="hidden bg-zinc-900 rounded-2xl p-5 mb-6">
+        <h2 class="text-lg font-semibold mb-4">Tus direcciones guardadas</h2>
+        <div id="listaDirecciones" class="space-y-3 mb-3"></div>
+        <button onclick="mostrarFormularioNuevaDireccion()" class="text-sm text-green-400 hover:underline">
+          + Usar una dirección nueva
+        </button>
+      </div>
+
+      <!-- FORMULARIO DE DIRECCIÓN -->
+      <div id="seccionFormularioDireccion" class="bg-zinc-900 rounded-2xl p-5 mb-6">
+        <h2 class="text-lg font-semibold mb-4">Dirección de envío</h2>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+          <input id="dNombre" type="text" placeholder="Nombre completo" class="px-4 py-2 rounded-lg text-black">
+          <input id="dTelefono" type="tel" placeholder="Teléfono" class="px-4 py-2 rounded-lg text-black">
+        </div>
+
+        <input id="dCP" type="text" placeholder="Código Postal (5 dígitos)" maxlength="5" inputmode="numeric"
+               oninput="buscarCP('d')" class="w-full px-4 py-2 rounded-lg text-black mb-1">
+        <p id="dEstadoCP" class="hidden text-xs text-red-400 mb-2">Código postal no encontrado, verifícalo</p>
+        <p id="dCargandoCP" class="hidden text-xs text-gray-400 mb-2">Buscando...</p>
+
+        <input id="dCalle" type="text" placeholder="Calle y número" class="w-full px-4 py-2 rounded-lg text-black mb-3">
+
+        <select id="dColonia" class="w-full px-4 py-2 rounded-lg text-black mb-2">
+          <option value="">Primero ingresa tu código postal</option>
+        </select>
+
+        <button type="button" onclick="activarModoManual('d')" class="text-sm text-yellow-400 underline font-semibold hover:text-yellow-300 mb-3 block">
+          ¿No te funciona? Toca aquí para escribir tu dirección manualmente
+        </button>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+          <input id="dCiudad" type="text" placeholder="Ciudad" readonly class="px-4 py-2 rounded-lg text-black bg-gray-200">
+          <input id="dEstado" type="text" placeholder="Estado" readonly class="px-4 py-2 rounded-lg text-black bg-gray-200">
+        </div>
+
+        <textarea id="dReferencias" placeholder="Referencias (opcional)" rows="2" class="w-full px-4 py-2 rounded-lg text-black"></textarea>
+
+        <label id="labelGuardarDireccion" class="hidden flex items-center gap-2 mt-3 text-sm text-gray-400">
+          <input type="checkbox" id="chkGuardarDireccion" checked>
+          Guardar esta dirección para futuras compras
+        </label>
+      </div>
+
+      <p id="errorPedido" class="text-red-500 text-sm mb-4 hidden"></p>
+
+      <button onclick="confirmarPedido()" class="w-full bg-green-500 hover:bg-green-600 transition text-white py-3 rounded-lg font-semibold text-lg">
+        Confirmar pedido
+      </button>
+    </div>
+
+    <!-- VISTA: CONFIRMACIÓN FINAL -->
+    <div id="vistaConfirmacion" class="hidden text-center py-10">
+      <div class="text-5xl mb-4">✅</div>
+      <h1 class="text-2xl font-bold mb-2">¡Pedido registrado!</h1>
+      <p class="text-gray-400 mb-1">Número de pedido:</p>
+      <p id="numeroPedidoTexto" class="text-xl font-bold text-green-400 mb-6"></p>
+      <p class="text-gray-400 mb-6">Confirma tu pedido por WhatsApp para darle seguimiento.</p>
+      <button onclick="abrirWhatsAppFinal()" class="bg-green-500 hover:bg-green-600 transition text-white py-3 px-8 rounded-lg font-semibold text-lg">
+        Confirmar por WhatsApp
+      </button>
+      <div class="mt-6">
+        <a href="index.html" class="text-sm text-gray-400 hover:underline">Volver al catálogo</a>
+      </div>
+    </div>
+
+    <p id="carritoVacioMsg" class="hidden text-center text-gray-500 py-20">
+      Tu carrito está vacío. <a href="index.html" class="text-green-400 hover:underline">Ir al catálogo</a>
+    </p>
+
+    </main>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="bg-white text-black border-t border-gray-200 md:pl-16">
+    <div class="max-w-7xl mx-auto px-4 py-6 grid grid-cols-1 md:grid-cols-3 items-center text-center gap-5">
+
+      <div class="flex justify-center md:justify-start">
+        <img src="images/Logo.png"
+             alt="Logo EPHEMERAL"
+             class="h-8 object-contain">
+      </div>
+
+      <div>
+        <h3 class="text-sm font-semibold tracking-wide">EPHEMERAL</h3>
+        <p class="text-xs text-gray-600">Calidad • Estilo • Exclusividad</p>
+
+        <div class="mt-1 flex items-center justify-center gap-2">
+          <a href="https://instagram.com/ephemeral_gym_clothes"
+             target="_blank"
+             rel="noopener noreferrer"
+             class="flex items-center gap-1 group transition">
+            <img src="images/LogoInsta.png"
+                 alt="Instagram EPHEMERAL"
+                 class="h-4 w-4 object-contain">
+            <span class="text-xs text-gray-700 font-medium border-b border-transparent group-hover:border-black transition duration-300">
+              ephemeral_gym_clothes
+            </span>
+          </a>
+        </div>
+
+        <div class="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-gray-500">
+          <a href="politicas.html#envios" class="hover:text-black hover:underline">Envíos</a>
+          <span>·</span>
+          <a href="politicas.html#cambios" class="hover:text-black hover:underline">Cambios y devoluciones</a>
+          <span>·</span>
+          <a href="politicas.html#privacidad" class="hover:text-black hover:underline">Privacidad</a>
+          <span>·</span>
+          <a href="politicas.html" class="hover:text-black hover:underline">Términos</a>
+        </div>
+      </div>
+
+      <div class="flex justify-center md:justify-end">
+        <img src="images/LogoLetras.png"
+             alt="Logo letras EPHEMERAL"
+             class="h-8 object-contain">
+      </div>
+
+    </div>
+  </footer>
+
+  <script>
+    function irABuscarPedido() {
+      const texto = document.getElementById('inputBuscadorPedido').value.trim();
+
+      window.location.href = texto
+        ? `listado.html?buscar=${encodeURIComponent(texto)}`
+        : 'listado.html';
+    }
+
+    function irAResumenPedido() {
+      document.getElementById('vistaFormulario')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start'
+      });
+    }
+
+    function toggleMenuMovil() {
+      document.getElementById('sidebarMovil').classList.toggle('hidden');
+    }
+
+    function iniciarSesionGoogle() {
+      const provider = new firebase.auth.GoogleAuthProvider();
+
+      auth.signInWithPopup(provider).catch(error => {
+        console.error('Error al iniciar sesión:', error);
+      });
+    }
+
+    document.getElementById('btnMenuMovil').addEventListener('click', toggleMenuMovil);
+
+    // ===== AUTOCOMPLETAR CÓDIGO POSTAL (SEPOMEX) =====
+    async function buscarCP(prefijo) {
+      const cp = document.getElementById(`${prefijo}CP`).value.trim();
+      const colonia = document.getElementById(`${prefijo}Colonia`);
+      const ciudad = document.getElementById(`${prefijo}Ciudad`);
+      const estado = document.getElementById(`${prefijo}Estado`);
+      const errorCP = document.getElementById(`${prefijo}EstadoCP`);
+      const cargandoCP = document.getElementById(`${prefijo}CargandoCP`);
+
+      if (cp.length !== 5) {
+        colonia.innerHTML = '<option value="">Primero ingresa tu código postal</option>';
+        ciudad.value = '';
+        estado.value = '';
+        return;
+      }
+
+      errorCP.classList.add('hidden');
+      cargandoCP.classList.remove('hidden');
+      colonia.innerHTML = '<option value="">Cargando colonias...</option>';
+
+      try {
+        const response = await fetch(`https://api-sepomex.hckdrk.mx/query/info_cp/${cp}?type=simplified`);
+        const data = await response.json();
+
+        cargandoCP.classList.add('hidden');
+
+        if (data.error || !data.response) {
+          errorCP.classList.remove('hidden');
+          colonia.innerHTML = '<option value="">Código postal no válido</option>';
+          ciudad.value = '';
+          estado.value = '';
+          return;
+        }
+
+        ciudad.value = data.response.municipio || '';
+        estado.value = data.response.estado || '';
+
+        const colonias = Array.isArray(data.response.asentamiento) ? data.response.asentamiento : [data.response.asentamiento];
+        colonia.innerHTML = '<option value="">Selecciona tu colonia</option>' +
+          colonias.map(c => `<option value="${c}">${c}</option>`).join('');
+      } catch (error) {
+        cargandoCP.classList.add('hidden');
+        errorCP.classList.remove('hidden');
+        colonia.innerHTML = '<option value="">Error al buscar, intenta de nuevo</option>';
+        console.error(error);
+      }
+    }
+
+    // ===== MODO MANUAL (si la API de códigos postales falla) =====
+    function activarModoManual(prefijo) {
+      const colonia = document.getElementById(`${prefijo}Colonia`);
+      const ciudad = document.getElementById(`${prefijo}Ciudad`);
+      const estado = document.getElementById(`${prefijo}Estado`);
+
+      const valorColonia = colonia.value;
+      const inputColonia = document.createElement('input');
+      inputColonia.type = 'text';
+      inputColonia.id = colonia.id;
+      inputColonia.placeholder = 'Colonia';
+      inputColonia.value = valorColonia;
+      inputColonia.className = colonia.className.replace('mb-2', 'mb-3');
+      colonia.replaceWith(inputColonia);
+
+      ciudad.readOnly = false;
+      ciudad.classList.remove('bg-gray-200');
+      estado.readOnly = false;
+      estado.classList.remove('bg-gray-200');
+    }
+
+    let carrito = JSON.parse(sessionStorage.getItem('carrito')) || [];
+    let usuarioActual = null;
+    let direccionesGuardadas = [];
+    let direccionSeleccionadaId = null;
+    let numeroPedidoGenerado = null;
+    let subtotalCalculado = 0;
+    let stockPorProducto = {}; // { productoId: { tallas: [...] , stock: N } } — para topar cantidades en vivo
+
+    function obtenerClave(item) {
+      return item.claveUnica || `${item.id}-${item.talla || 'Única'}`;
+    }
+
+    function calcularSubtotal() {
+      return carrito.reduce((sum, item) => sum + (item.precio * item.cantidad), 0);
+    }
+
+    // Trae el stock real de cada producto en el carrito (una sola vez por producto),
+    // para poder topar el botón "+" sin dejar pedir de más.
+    async function cargarStockDelCarrito() {
+      const idsUnicos = [...new Set(carrito.map(item => item.id))];
+      await Promise.all(idsUnicos.map(async id => {
+        try {
+          const doc = await db.collection('productos').doc(id).get();
+          if (doc.exists) stockPorProducto[id] = doc.data();
+        } catch (error) {
+          console.error('Error al cargar stock de', id, error);
+        }
+      }));
+    }
+
+    function obtenerStockDisponible(item) {
+      const producto = stockPorProducto[item.id];
+      if (!producto) return null; // desconocido: no topamos, se validará al confirmar
+      if (producto.tallas && producto.tallas.length > 0 && typeof producto.tallas[0] === 'object') {
+        const t = producto.tallas.find(t => t.nombre === item.talla);
+        return t ? t.stock : 0;
+      }
+      return producto.stock ?? null;
+    }
+
+    function guardarCarritoStorage() {
+      sessionStorage.setItem('carrito', JSON.stringify(carrito));
+    }
+
+    function cambiarCantidadPedido(clave, delta) {
+      const item = carrito.find(i => obtenerClave(i) === clave);
+      if (!item) return;
+
+      if (delta > 0) {
+        const stock = obtenerStockDisponible(item);
+        if (stock !== null && item.cantidad >= stock) {
+          alert(`No hay más stock disponible de "${item.nombre}" (talla ${item.talla || 'Única'}). Stock: ${stock}.`);
+          return;
+        }
+      }
+
+      item.cantidad += delta;
+      if (item.cantidad <= 0) {
+        quitarDelCarritoPedido(clave);
+        return;
+      }
+      guardarCarritoStorage();
+      renderizarResumen();
+    }
+
+    function quitarDelCarritoPedido(clave) {
+      carrito = carrito.filter(i => obtenerClave(i) !== clave);
+      guardarCarritoStorage();
+      renderizarResumen();
+    }
+
+    function renderizarResumen() {
+      const contadorHeader = document.getElementById('contadorCarritoHeader');
+
+      if (contadorHeader) {
+        contadorHeader.textContent = carrito.reduce(
+          (sum, item) => sum + item.cantidad,
+          0
+        );
+      }
+
+      if (carrito.length === 0) {
+        document.getElementById('vistaFormulario').classList.add('hidden');
+        document.getElementById('carritoVacioMsg').classList.remove('hidden');
+        return;
+      }
+
+      const resumen = document.getElementById('resumenItems');
+      subtotalCalculado = calcularSubtotal();
+
+      resumen.innerHTML = carrito.map(item => {
+        const clave = obtenerClave(item);
+        return `
+        <div class="flex gap-3 items-center">
+          <img src="${item.imagenes[0]}" class="w-14 h-14 object-cover rounded-lg">
+          <div class="flex-1">
+            <p class="text-sm font-medium">${item.nombre}</p>
+            <p class="text-xs text-gray-400 mb-1">Talla: ${item.talla || 'Única'}</p>
+            <div class="flex items-center gap-2">
+              <button onclick="cambiarCantidadPedido('${clave}', -1)" class="bg-zinc-700 hover:bg-zinc-600 transition w-6 h-6 rounded text-sm">-</button>
+              <span class="text-sm w-4 text-center">${item.cantidad}</span>
+              <button onclick="cambiarCantidadPedido('${clave}', 1)" class="bg-zinc-700 hover:bg-zinc-600 transition w-6 h-6 rounded text-sm">+</button>
+            </div>
+          </div>
+          <div class="flex flex-col items-end gap-2">
+            <p class="text-sm font-semibold">$${item.precio * item.cantidad} MXN</p>
+            <button onclick="quitarDelCarritoPedido('${clave}')" class="text-red-500 text-xs hover:underline">Eliminar</button>
+          </div>
+        </div>`;
+      }).join('');
+
+      document.getElementById('subtotalTexto').textContent = `$${subtotalCalculado} MXN`;
+    }
+
+    // ===== DIRECCIONES GUARDADAS =====
+    async function cargarDireccionesGuardadas() {
+      if (!usuarioActual) return;
+
+      try {
+        const snapshot = await db.collection('usuarios').doc(usuarioActual.uid)
+          .collection('direcciones').get();
+
+        direccionesGuardadas = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+        if (direccionesGuardadas.length > 0) {
+          document.getElementById('seccionDireccionesGuardadas').classList.remove('hidden');
+          document.getElementById('seccionFormularioDireccion').classList.add('hidden');
+          renderizarDireccionesGuardadas();
+        } else {
+          document.getElementById('labelGuardarDireccion').classList.remove('hidden');
+        }
+      } catch (error) {
+        console.error('Error al cargar direcciones:', error);
+      }
+    }
+
+    function renderizarDireccionesGuardadas() {
+      const contenedor = document.getElementById('listaDirecciones');
+      contenedor.innerHTML = direccionesGuardadas.map(d => `
+        <label class="flex items-start gap-3 bg-zinc-800 rounded-lg p-3 cursor-pointer">
+          <input type="radio" name="direccionGuardada" value="${d.id}" onchange="seleccionarDireccionGuardada('${d.id}')" class="mt-1">
+          <div class="text-sm">
+            <p class="font-medium">${d.nombre} · ${d.telefono}</p>
+            <p class="text-gray-400">${d.calle}, ${d.colonia}, ${d.ciudad}, ${d.estado}, CP ${d.cp}</p>
+          </div>
+        </label>
+      `).join('');
+
+      // Selecciona la primera por default
+      if (direccionesGuardadas.length > 0) {
+        seleccionarDireccionGuardada(direccionesGuardadas[0].id);
+        contenedor.querySelector('input[type="radio"]').checked = true;
+      }
+    }
+
+    function seleccionarDireccionGuardada(id) {
+      direccionSeleccionadaId = id;
+    }
+
+    function mostrarFormularioNuevaDireccion() {
+      direccionSeleccionadaId = null;
+      document.getElementById('seccionFormularioDireccion').classList.remove('hidden');
+      document.getElementById('labelGuardarDireccion').classList.remove('hidden');
+      document.querySelectorAll('input[name="direccionGuardada"]').forEach(r => r.checked = false);
+    }
+
+    // ===== CONFIRMAR PEDIDO =====
+    // ===== VALIDACIÓN DE STOCK EN TIEMPO REAL =====
+    async function validarStockDisponible() {
+      const problemas = [];
+
+      for (const item of carrito) {
+        try {
+          const doc = await db.collection('productos').doc(item.id).get();
+
+          if (!doc.exists) {
+            problemas.push(`"${item.nombre}" ya no está disponible.`);
+            continue;
+          }
+
+          const producto = doc.data();
+          let stockActual = 0;
+
+          if (producto.tallas && producto.tallas.length > 0 && typeof producto.tallas[0] === 'object') {
+            const tallaEncontrada = producto.tallas.find(t => t.nombre === item.talla);
+            stockActual = tallaEncontrada ? tallaEncontrada.stock : 0;
+          } else {
+            stockActual = producto.stock || 0;
+          }
+
+          if (stockActual < item.cantidad) {
+            if (stockActual === 0) {
+              problemas.push(`"${item.nombre}" (talla ${item.talla}) ya no tiene stock disponible.`);
+            } else {
+              problemas.push(`"${item.nombre}" (talla ${item.talla}) solo tiene ${stockActual} disponible(s), tenías ${item.cantidad} en tu carrito.`);
+            }
+          }
+        } catch (error) {
+          console.error('Error validando stock:', error);
+          problemas.push(`No se pudo verificar el stock de "${item.nombre}".`);
+        }
+      }
+
+      return problemas;
+    }
+
+    async function confirmarPedido() {
+      const errorEl = document.getElementById('errorPedido');
+      errorEl.classList.add('hidden');
+
+      // Validar stock disponible en tiempo real antes de continuar
+      const botonConfirmar = document.querySelector('[onclick="confirmarPedido()"]');
+      if (botonConfirmar) {
+        botonConfirmar.disabled = true;
+        botonConfirmar.textContent = 'Verificando disponibilidad...';
+      }
+
+      const problemasStock = await validarStockDisponible();
+
+      if (botonConfirmar) {
+        botonConfirmar.disabled = false;
+        botonConfirmar.textContent = 'Confirmar pedido';
+      }
+
+      if (problemasStock.length > 0) {
+        errorEl.innerHTML = '⚠️ ' + problemasStock.join('<br>⚠️ ') +
+          '<br><br>Por favor ajusta tu carrito y vuelve a intentar.';
+        errorEl.classList.remove('hidden');
+        window.scrollTo(0, 0);
+        return;
+      }
+
+      let datosDireccion;
+      const usandoDireccionGuardada = Boolean(direccionSeleccionadaId);
+
+      if (usandoDireccionGuardada) {
+        const direccionGuardada = direccionesGuardadas.find(
+          d => d.id === direccionSeleccionadaId
+        );
+
+        if (!direccionGuardada) {
+          errorEl.textContent = 'No se encontró la dirección seleccionada.';
+          errorEl.classList.remove('hidden');
+          return;
+        }
+
+        // Copiamos solo los campos de la dirección que necesita el pedido.
+        // El id interno del documento NO se envía dentro de "direccion".
+        datosDireccion = {
+          nombre: direccionGuardada.nombre || '',
+          telefono: direccionGuardada.telefono || '',
+          calle: direccionGuardada.calle || '',
+          colonia: direccionGuardada.colonia || '',
+          ciudad: direccionGuardada.ciudad || '',
+          estado: direccionGuardada.estado || '',
+          cp: direccionGuardada.cp || '',
+          referencias: direccionGuardada.referencias || ''
+        };
+      } else {
+        datosDireccion = {
+          nombre: document.getElementById('dNombre').value.trim(),
+          telefono: document.getElementById('dTelefono').value.trim(),
+          calle: document.getElementById('dCalle').value.trim(),
+          colonia: document.getElementById('dColonia').value.trim(),
+          ciudad: document.getElementById('dCiudad').value.trim(),
+          estado: document.getElementById('dEstado').value.trim(),
+          cp: document.getElementById('dCP').value.trim(),
+          referencias: document.getElementById('dReferencias').value.trim()
+        };
+      }
+
+      // Validar tanto direcciones guardadas como direcciones nuevas
+      if (!datosDireccion.nombre || !datosDireccion.telefono || !datosDireccion.calle ||
+          !datosDireccion.colonia || !datosDireccion.ciudad || !datosDireccion.estado || !datosDireccion.cp) {
+        errorEl.textContent = 'Completa todos los campos de dirección (referencias es opcional)';
+        errorEl.classList.remove('hidden');
+
+        if (!usandoDireccionGuardada) {
+          window.scrollTo(0, document.getElementById('seccionFormularioDireccion').offsetTop - 20);
+        }
+        return;
+      }
+
+      // Solo guardar una dirección cuando el usuario escribió una NUEVA.
+      // Si eligió una guardada, no la duplicamos.
+      if (!usandoDireccionGuardada &&
+          usuarioActual &&
+          document.getElementById('chkGuardarDireccion').checked) {
+        try {
+          await db.collection('usuarios').doc(usuarioActual.uid)
+            .collection('direcciones').add(datosDireccion);
+        } catch (error) {
+          console.error('Error al guardar dirección:', error);
+        }
+      }
+
+      // Generar número de pedido
+      numeroPedidoGenerado = Math.floor(100000 + Math.random() * 900000);
+
+      const pedido = {
+        numeroPedido: numeroPedidoGenerado,
+        usuarioId: usuarioActual ? usuarioActual.uid : null,
+        usuarioEmail: usuarioActual ? usuarioActual.email : null,
+        productos: carrito.map(item => ({
+          id: item.id,
+          nombre: item.nombre,
+          talla: item.talla || 'Única',
+          cantidad: item.cantidad,
+          precio: item.precio
+        })),
+        direccion: datosDireccion,
+        subtotal: subtotalCalculado,
+        estado: 'pendiente',
+        fechaCreacion: firebase.firestore.FieldValue.serverTimestamp()
+      };
+
+      try {
+        await db.collection('pedidos').add(pedido);
+        sessionStorage.removeItem('carrito');
+        mostrarConfirmacionFinal();
+      } catch (error) {
+        errorEl.textContent = 'Error al guardar el pedido: ' + error.message;
+        errorEl.classList.remove('hidden');
+      }
+    }
+
+    function mostrarConfirmacionFinal() {
+      document.getElementById('vistaFormulario').classList.add('hidden');
+      document.getElementById('vistaConfirmacion').classList.remove('hidden');
+      document.getElementById('numeroPedidoTexto').textContent = `#${numeroPedidoGenerado}`;
+
+      const contadorHeader = document.getElementById('contadorCarritoHeader');
+      if (contadorHeader) contadorHeader.textContent = '0';
+    }
+
+    function abrirWhatsAppFinal() {
+      const numero = "523241014030";
+      const mensaje = `Hola, quiero confirmar mi pedido #${numeroPedidoGenerado} con subtotal: $${subtotalCalculado} MXN`;
+      const url = `https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`;
+      window.open(url, "_blank");
+    }
+
+    // ===== AUTH =====
+    auth.onAuthStateChanged(user => {
+      usuarioActual = user;
+
+      const linkAdmin = document.getElementById('linkAdmin');
+
+      const btnLogin = document.getElementById('btnLoginPedido');
+      const usuarioInfo = document.getElementById('usuarioInfoPedido');
+      const fotoUsuario = document.getElementById('fotoUsuarioPedido');
+      const nombreUsuario = document.getElementById('nombreUsuarioPedido');
+
+      const btnLoginMovil = document.getElementById('btnLoginPedidoMovil');
+      const usuarioInfoMovil = document.getElementById('usuarioInfoPedidoMovil');
+      const fotoUsuarioMovil = document.getElementById('fotoUsuarioPedidoMovil');
+      const nombreUsuarioMovil = document.getElementById('nombreUsuarioPedidoMovil');
+
+      const favoritosDesktop = document.getElementById('liFavoritosPedidoDesktop');
+      const favoritosMovil = document.getElementById('liFavoritosPedidoMovil');
+
+      if (user) {
+        btnLogin.classList.add('hidden');
+        usuarioInfo.classList.remove('hidden');
+        usuarioInfo.classList.add('flex');
+        fotoUsuario.src = user.photoURL || 'images/Logo.png';
+        nombreUsuario.textContent = user.displayName || user.email;
+
+        btnLoginMovil.classList.add('hidden');
+        usuarioInfoMovil.classList.remove('hidden');
+        usuarioInfoMovil.classList.add('flex');
+        fotoUsuarioMovil.src = user.photoURL || 'images/Logo.png';
+        nombreUsuarioMovil.textContent = user.displayName || user.email;
+
+        favoritosDesktop.style.display = '';
+        favoritosMovil.style.display = '';
+
+        cargarDireccionesGuardadas();
+      } else {
+        btnLogin.classList.remove('hidden');
+        usuarioInfo.classList.add('hidden');
+        usuarioInfo.classList.remove('flex');
+
+        btnLoginMovil.classList.remove('hidden');
+        usuarioInfoMovil.classList.add('hidden');
+        usuarioInfoMovil.classList.remove('flex');
+
+        favoritosDesktop.style.display = 'none';
+        favoritosMovil.style.display = 'none';
+      }
+
+    if (user && [
+  "5lUaf5oBOBgjRfF19Jv5ChDi9xg1",
+  "1wUaEdGOenXCs7tWYMx7Zut1x6i2"
+].includes(user.uid)) {
+        linkAdmin.classList.remove('hidden');
+      } else {
+        linkAdmin.classList.add('hidden');
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderizarResumen();
+      cargarStockDelCarrito().then(() => renderizarResumen());
+    });
+  </script>
+
+</body>
+</html>
