@@ -44,6 +44,60 @@
       animation-play-state: paused;
       transform: scale(1.05);
     }
+
+    /* HERO NOVA STEP: imágenes completas, sin deformación ni recortes. */
+    .nova-hero { width: 100%; padding-top: 12px; }
+    .nova-hero-frame {
+      position: relative;
+      isolation: isolate;
+      width: min(92%, 61rem);
+      aspect-ratio: var(--nova-hero-ratio, 16 / 9);
+      max-height: 68vh;
+      max-height: 68svh;
+      margin: 0 auto;
+      overflow: hidden;
+      border-radius: 14px;
+      background: #090909;
+    }
+    .nova-hero-fallback {
+      position: absolute; inset: 0; display: grid; place-content: center;
+      text-align: center; padding: 1rem; color: #fff;
+    }
+    .nova-hero-frame.has-image .nova-hero-fallback { visibility: hidden; }
+    .nova-hero-slide {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: contain; object-position: center;
+      background: #090909; opacity: 0;
+      transition: opacity 850ms ease-in-out;
+      pointer-events: none;
+    }
+    .nova-hero-slide.is-active { opacity: 1; }
+    .nova-hero-controls {
+      display: flex; justify-content: center; align-items: center;
+      gap: 8px; padding: 8px 0 0;
+    }
+    .nova-hero-controls[hidden] { display: none; }
+    .nova-hero-dot, .nova-hero-pause {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 36px; min-height: 36px; border-radius: 999px;
+      color: #fff; cursor: pointer;
+    }
+    .nova-hero-dot::before {
+      content: ''; display: block; width: 9px; height: 9px;
+      border: 1px solid #fff; border-radius: 50%; background: transparent;
+    }
+    .nova-hero-dot[aria-pressed="true"]::before { background: #fff; }
+    .nova-hero-pause { border: 1px solid #525252; font-size: 14px; }
+    .nova-hero-dot:focus-visible, .nova-hero-pause:focus-visible,
+    .btn-catalogo-hero:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+    @media (min-width: 768px) {
+      .nova-hero { padding-top: 28px; }
+      .nova-hero-frame { width: min(calc(100% - 48px), 61rem); max-height: 72vh; max-height: 72svh; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .nova-hero-slide { transition: none; }
+      .btn-catalogo-hero { animation: none; transition: none; }
+    }
   </style>
 
   <!-- Firebase SDK -->
@@ -176,11 +230,24 @@
     <!-- CONTENIDO PRINCIPAL: BIENVENIDA -->
     <main class="flex-1 min-w-0">
 
-      <!-- HERO -->
-      <div class="w-full bg-black flex flex-col items-center justify-center">
-        <div class="w-full max-w-[61rem] px-6 py-16 md:py-24 text-center">
-          <h1 class="text-4xl md:text-6xl font-bold tracking-wider">NOVA STEP</h1>
-          <p class="text-gray-400 mt-4">Tenis para hombres y mujeres</p>
+      <!-- HERO: carrusel independiente de los carruseles de productos -->
+      <section id="novaHero" class="nova-hero bg-black" aria-label="Presentación NOVA STEP">
+        <div id="novaHeroFrame" class="nova-hero-frame">
+          <div class="nova-hero-fallback">
+            <h1 class="text-3xl md:text-5xl font-bold tracking-wider">NOVA STEP</h1>
+            <p class="text-gray-400 mt-3">Tenis para hombres y mujeres</p>
+          </div>
+          <img class="nova-hero-slide" src="images/InicioNova1.jepg"
+               data-base="images/InicioNova1" alt="Presentación NOVA STEP 1"
+               fetchpriority="high" decoding="async" aria-hidden="true">
+          <img class="nova-hero-slide" src="images/InicioNova2.jepg"
+               data-base="images/InicioNova2" alt="Presentación NOVA STEP 2"
+               loading="eager" decoding="async" aria-hidden="true">
+        </div>
+        <div id="novaHeroControls" class="nova-hero-controls" hidden>
+          <button type="button" class="nova-hero-dot" aria-label="Ver imagen 1" aria-pressed="false" data-slide="0"></button>
+          <button type="button" class="nova-hero-dot" aria-label="Ver imagen 2" aria-pressed="false" data-slide="1"></button>
+          <button type="button" id="novaHeroPause" class="nova-hero-pause" aria-label="Pausar presentación" title="Pausar presentación">Ⅱ</button>
         </div>
         <div class="pb-8 md:pb-12 pt-2 flex justify-center px-4">
           <a href="listado.html"
@@ -189,7 +256,7 @@
             <span aria-hidden="true">→</span>
           </a>
         </div>
-      </div>
+      </section>
 
       <!-- SECCIONES CON CARRUSEL -->
       <div id="contenedorSecciones" class="py-10 space-y-14">
@@ -727,6 +794,102 @@
     });
 
     window.addEventListener('DOMContentLoaded', cargarProductos);
+  </script>
+
+  <!-- El hero funciona de forma independiente de Firebase. -->
+  <script>
+    (() => {
+      const frame = document.getElementById('novaHeroFrame');
+      const slides = Array.from(frame.querySelectorAll('.nova-hero-slide'));
+      const controls = document.getElementById('novaHeroControls');
+      const dots = Array.from(controls.querySelectorAll('.nova-hero-dot'));
+      const pauseButton = document.getElementById('novaHeroPause');
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const ready = new Set();
+      let current = -1;
+      let timer = null;
+      let paused = reducedMotion.matches;
+      const delay = 5000;
+
+      function show(index) {
+        if (!ready.has(index)) return;
+        current = index;
+        frame.classList.add('has-image');
+        slides.forEach((slide, i) => {
+          slide.classList.toggle('is-active', i === index);
+          slide.setAttribute('aria-hidden', String(i !== index));
+        });
+        dots.forEach((dot, i) => dot.setAttribute('aria-pressed', String(i === index)));
+      }
+
+      function schedule() {
+        clearInterval(timer);
+        timer = null;
+        if (paused || document.hidden || ready.size < 2) return;
+        timer = setInterval(() => {
+          const available = Array.from(ready).sort((a, b) => a - b);
+          show(available[(available.indexOf(current) + 1) % available.length]);
+        }, delay);
+      }
+
+      function updatePauseButton() {
+        const label = paused ? 'Reproducir presentación' : 'Pausar presentación';
+        pauseButton.textContent = paused ? '▶' : 'Ⅱ';
+        pauseButton.setAttribute('aria-label', label);
+        pauseButton.title = label;
+      }
+
+      function onReady(img, index) {
+        if (!img.naturalWidth || ready.has(index)) return;
+        ready.add(index);
+        // Ajustar el marco a la primera imagen disponible y mantenerlo estable.
+        if (current === -1) {
+          frame.style.setProperty('--nova-hero-ratio', `${img.naturalWidth} / ${img.naturalHeight}`);
+          show(index);
+        }
+        if (ready.size === slides.length) {
+          show(0);
+          controls.hidden = false;
+          schedule();
+        }
+      }
+
+      slides.forEach((img, index) => {
+        // Se respeta .jepg; también se admiten las extensiones habituales .jpeg y .jpg.
+        const alternatives = ['.jpeg', '.jpg'];
+        let attempt = 0;
+        function recover() {
+          if (attempt < alternatives.length) {
+            img.src = img.dataset.base + alternatives[attempt++];
+          } else {
+            img.hidden = true;
+          }
+        }
+        img.addEventListener('load', () => onReady(img, index));
+        img.addEventListener('error', recover);
+        if (img.complete) {
+          if (img.naturalWidth) onReady(img, index);
+          else recover();
+        }
+      });
+
+      dots.forEach(dot => dot.addEventListener('click', () => {
+        show(Number(dot.dataset.slide));
+        schedule();
+      }));
+      pauseButton.addEventListener('click', () => {
+        paused = !paused;
+        updatePauseButton();
+        schedule();
+      });
+      reducedMotion.addEventListener('change', event => {
+        paused = event.matches;
+        updatePauseButton();
+        schedule();
+      });
+      document.addEventListener('visibilitychange', schedule);
+      updatePauseButton();
+    })();
   </script>
 
 </body>
