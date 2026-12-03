@@ -162,7 +162,7 @@
     </div>
 
     <!-- CONTENIDO PRINCIPAL -->
-    <main class="flex-1 p-6">
+    <main class="flex-1 min-w-0 p-3 sm:p-6">
 
       <!-- Filtro por sección: "Todos" fijo en el HTML, el resto (fijas + personalizadas)
            se genera dinámicamente en generarBotonesSeccion() -->
@@ -172,7 +172,20 @@
         </button>
       </div>
 
-      <div id="productos-container" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4"></div>
+      <section class="mb-6 rounded-xl border border-zinc-700 p-3 sm:p-4" aria-label="Filtros del catálogo">
+        <h1 class="text-xl sm:text-2xl font-bold mb-3">Catálogo de tenis</h1>
+        <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 text-sm">
+          <label class="min-w-0">Marca<select id="fMarca" class="mt-1 w-full bg-zinc-900 border border-zinc-600 rounded-lg p-2"><option value="">Todas</option></select></label>
+          <label class="min-w-0">Categoría<select id="fCategoria" class="mt-1 w-full bg-zinc-900 border border-zinc-600 rounded-lg p-2"><option value="">Todas</option></select></label>
+          <label class="min-w-0">Talla MX<select id="fTalla" class="mt-1 w-full bg-zinc-900 border border-zinc-600 rounded-lg p-2"><option value="">Todas</option></select></label>
+          <label class="min-w-0">Precio desde<input type="number" min="0" step="0.01" id="fMin" placeholder="$0" class="mt-1 w-full bg-zinc-900 border border-zinc-600 rounded-lg p-2"></label>
+          <label class="min-w-0">Precio hasta<input type="number" min="0" step="0.01" id="fMax" placeholder="Sin límite" class="mt-1 w-full bg-zinc-900 border border-zinc-600 rounded-lg p-2"></label>
+          <label class="min-w-0">Ordenar<select id="fOrden" class="mt-1 w-full bg-zinc-900 border border-zinc-600 rounded-lg p-2"><option value="recientes">Novedades</option><option value="menor">Menor precio</option><option value="mayor">Mayor precio</option><option value="nombre">Nombre A–Z</option></select></label>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3 mt-4"><label class="text-sm flex items-center gap-2"><input id="fStock" type="checkbox"> Solo disponibles</label><button type="button" id="limpiarFiltros" class="text-sm underline">Limpiar filtros</button></div>
+        <p id="resultadoCuenta" class="text-sm text-zinc-400 mt-3" aria-live="polite">Cargando catálogo…</p>
+      </section>
+      <div id="productos-container" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-4"></div>
       <p id="sinResultados" class="hidden text-center text-gray-500 mt-10">No se encontraron productos.</p>
     </main>
 
@@ -222,10 +235,44 @@
 
   <script>
     let todosLosProductos = [];
-    let carrito = JSON.parse(sessionStorage.getItem('carrito')) || [];
+
+    // Catálogo público del ERP. No se consultan colecciones privadas ni costos.
+    let marcasCatalogo = [], categoriasCatalogo = [];
+    const FOTO_FALTANTE = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#27272a"/><text x="200" y="150" fill="#d4d4d8" font-size="20" font-family="sans-serif" text-anchor="middle">NOVA STEP</text><text x="200" y="180" fill="#a1a1aa" font-size="14" font-family="sans-serif" text-anchor="middle">Sin imagen</text></svg>');
+    function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+    function jsEsc(v) { return esc(String(v ?? '').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r/g,'\\r').replace(/\n/g,'\\n')); }
+    function clave(v) { return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,'_'); }
+    function fotoSegura(v) { try { const u=new URL(v); if(u.protocol==='https:'||u.protocol==='http:') return u.href; } catch(e) {} return FOTO_FALTANTE; }
+    function prepararProducto(doc) { const p={...doc.data(),id:doc.id}; p.imagenes=(Array.isArray(p.imagenes)?p.imagenes:[]).map(fotoSegura); if(!p.imagenes.length)p.imagenes=[FOTO_FALTANTE]; return p; }
+    function visible(p) { return p.activo !== false && p.eliminado !== true; }
+    function tallasPublicas(p) { return (Array.isArray(p.tallas)?p.tallas:[]).filter(t=>t&&typeof t==='object'&&typeof t.nombre==='string'&&Number.isInteger(t.stock)&&t.stock>=0).slice().sort((a,b)=>Number(a.nombre)-Number(b.nombre)); }
+    function disponibles(p) { return tallasPublicas(p).filter(t=>t.stock>0); }
+    function marcaId(p) { return p.marcaId || clave(p.marca); }
+    function categoriaId(p) { return p.categoriaId || clave(p.categoria); }
+    function marcaNombre(p) { return marcasCatalogo.find(x=>x.id===marcaId(p))?.nombre || p.marca || ''; }
+    function categoriaNombre(p) { return categoriasCatalogo.find(x=>x.id===categoriaId(p))?.nombre || p.categoria || ''; }
+    function generoNombre(p) { return ({hombre:'Hombre',mujer:'Mujer',unisex:'Unisex'})[p.genero] || ''; }
+    function textoProducto(p) { return [p.nombre,p.sku,p.modelo,p.color,marcaNombre(p),categoriaNombre(p),generoNombre(p),p.descripcion].filter(Boolean).join(' '); }
+    function precioMX(n) { return Number(n).toLocaleString('es-MX',{style:'currency',currency:'MXN'}); }
+    function opcionesCatalogo(tipo) {
+      const docs=tipo==='marca'?marcasCatalogo:categoriasCatalogo, id=tipo==='marca'?marcaId:categoriaId, nom=tipo==='marca'?marcaNombre:categoriaNombre;
+      const map=new Map(docs.filter(x=>x.activo!==false&&x.eliminada!==true).map(x=>[x.id,x.nombre||x.id]));
+      // Los productos históricos conservan sus etiquetas aun si se desactiva una marca.
+      todosLosProductos.forEach(p=>{const k=id(p); if(k&&!map.has(k))map.set(k,nom(p)||k);});
+      return [...map].sort((a,b)=>a[1].localeCompare(b[1],'es'));
+    }
+    async function leerMaestros() { const [m,c]=await Promise.all([db.collection('marcas').get(),db.collection('categorias').get()]); marcasCatalogo=m.docs.map(d=>({...d.data(),id:d.id})); categoriasCatalogo=c.docs.map(d=>({...d.data(),id:d.id})); }
+    function abrirProducto(id,talla='') { const q=new URLSearchParams({id}); if(talla)q.set('talla',talla); location.href='producto.html?'+q.toString(); }
+    function fichaTarjeta(p) { const meta=[marcaNombre(p),categoriaNombre(p),p.color,generoNombre(p)].filter(Boolean).join(' · '); const ts=disponibles(p); return `<p class="text-xs text-zinc-400 break-words mb-1">${esc(meta)}</p><p class="text-xs ${ts.length?'text-zinc-300':'text-red-300'} mb-2">${ts.length?'MX: '+esc(ts.map(t=>t.nombre).join(' · ')):'Agotado'}</p>`; }
+    document.addEventListener('error',e=>{const im=e.target;if(im instanceof HTMLImageElement && !im.closest('#novaHero') && !im.dataset.novaFallback && im.getAttribute('src')){im.dataset.novaFallback='1';im.src=FOTO_FALTANTE;}},true);
+    function cargarCarritoSeguro() { try { const a=JSON.parse(sessionStorage.getItem('carrito')||'[]'); return Array.isArray(a)?a.filter(x=>x&&typeof x.id==='string'&&Number.isInteger(x.cantidad)&&x.cantidad>0):[]; }catch(e){return [];} }
+
+    let carrito = cargarCarritoSeguro();
     let categoriaActiva = 'todos';
     let seccionActiva = 'todos';
     let modoFavoritos = false;
+    const filtrosIds=["fMarca","fCategoria","fTalla","fMin","fMax","fOrden","fStock"];
+    const f=id=>document.getElementById(id);
     let usuarioActual = null;
     let favoritosUsuario = [];
     let seccionesPersonalizadas = []; // [{id, nombre, clave}] cargadas desde Firestore
@@ -233,20 +280,14 @@
     const SECCIONES_FIJAS = [
       { clave: 'hombre', nombre: 'Hombre' },
       { clave: 'mujer', nombre: 'Mujer' },
-      { clave: 'accesorios', nombre: 'Accesorios' }
+      { clave: 'unisex', nombre: 'Unisex' }
     ];
 
-    // Compatibilidad con productos viejos (campo "seccion" string) y arreglo del valor
-    // viejo "accesorio" (singular) -> "accesorios" (plural, el que usa el resto del sitio).
-    function normalizarClaveSeccion(clave) {
-      return clave === 'accesorio' ? 'accesorios' : clave;
-    }
 
-    function obtenerSeccionesDeProducto(producto) {
-      const arr = Array.isArray(producto.secciones)
-        ? producto.secciones
-        : (producto.seccion ? [producto.seccion] : []);
-      return arr.map(normalizarClaveSeccion);
+    function obtenerSeccionesDeProducto(p) {
+      const arr=Array.isArray(p.secciones)?p.secciones:[p.seccion].filter(Boolean);
+      const genero=p.genero;
+      return [...new Set([...arr.filter(x=>typeof x==='string'&&!['accesorio','accesorios'].includes(x)),...(genero==='unisex'?['unisex','hombre','mujer']:['hombre','mujer'].includes(genero)?[genero]:[])])];
     }
 
     // ===== CARGA INICIAL =====
@@ -254,21 +295,23 @@
       try {
         const [snapshotProductos, snapshotSecciones] = await Promise.all([
           db.collection('productos').get(),
-          db.collection('secciones').get()
+          db.collection('secciones').get(),
+          leerMaestros()
         ]);
-        todosLosProductos = snapshotProductos.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        seccionesPersonalizadas = snapshotSecciones.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        todosLosProductos = snapshotProductos.docs.map(prepararProducto).filter(visible);
+        seccionesPersonalizadas = snapshotSecciones.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter(x=>x.activo!==false && typeof x.clave==='string' && /^[a-z0-9_-]+$/.test(x.clave) && !['todos','hombre','mujer','unisex','accesorio','accesorios'].includes(x.clave));
         generarCategorias();
+        prepararFiltros();
         generarBotonesSeccion();
         leerParametrosURL();
         filtrarProductos();
         actualizarCarritoUI();
       } catch (error) {
-        console.error('Error al cargar productos:', error);
+        console.error('Error al cargar productos:', error); f('resultadoCuenta').textContent='No se pudo cargar el catálogo. Intenta recargar la página.';
       }
     }
 
-    // Genera los botones de sección: fijas (Hombre/Mujer/Accesorios) + las personalizadas
+    // Genera los botones de sección: fijas (Hombre/Mujer/Unisex) + las personalizadas
     // que el admin haya creado (ej. "Nuevo Drop"). "Todos" ya está fijo en el HTML.
     function generarBotonesSeccion() {
       const contenedor = document.getElementById('filtrosSeccion');
@@ -279,8 +322,8 @@
 
       todasLasSecciones.forEach(s => {
         contenedor.insertAdjacentHTML('beforeend', `
-          <button onclick="filtrarSeccion('${s.clave}')" data-sec="${s.clave}" class="seccion-btn px-4 py-2 rounded-full text-sm font-medium bg-zinc-800 text-white transition">
-            ${s.nombre}
+          <button onclick="filtrarSeccion('${jsEsc(s.clave)}')" data-sec="${esc(s.clave)}" class="seccion-btn px-4 py-2 rounded-full text-sm font-medium bg-zinc-800 text-white transition">
+            ${esc(s.nombre)}
           </button>`);
       });
     }
@@ -299,7 +342,9 @@
         document.getElementById('inputBuscadorMovil').value = buscar;
       }
       if (sec) seccionActiva = sec;
-      if (cat) categoriaActiva = cat;
+      if (cat) { categoriaActiva=opcionesCatalogo('categoria').find(([id,n])=>id===cat||clave(n)===clave(cat))?.[0]||cat; f('fCategoria').value=categoriaActiva; }
+      for(const [id,key] of [['fMarca','marca'],['fTalla','talla'],['fMin','min'],['fMax','max'],['fOrden','orden']]) { if(params.has(key))f(id).value=params.get(key); }
+      f('fStock').checked=params.get('stock')==='1';
       if (favoritos === '1') modoFavoritos = true;
 
       marcarCategoriaActiva(modoFavoritos ? 'favoritos' : categoriaActiva);
@@ -307,25 +352,25 @@
     }
 
     function generarCategorias() {
-      const categorias = [...new Set(todosLosProductos.map(p => p.categoria))];
+      const categorias = opcionesCatalogo('categoria');
       const listaDesktop = document.getElementById('listaCategorias');
       const listaMovil = document.getElementById('listaCategoriasMovil');
 
       let htmlMovil = `<li><button onclick="filtrarCategoria('todos'); toggleMenuMovil()" data-cat="todos" class="categoria-btn-movil w-full text-left px-3 py-2 rounded-lg bg-white text-black transition text-sm font-medium">Todos</button></li>
         <li id="liFavoritosMovil" style="display: none;"><button onclick="mostrarFavoritos(); toggleMenuMovil()" data-cat="favoritos" class="categoria-btn-movil w-full text-left px-3 py-2 rounded-lg bg-transparent hover:bg-zinc-800 transition text-sm font-medium text-white">❤️ Favoritos</button></li>`;
 
-      categorias.forEach(cat => {
-        const nombreBonito = cat.charAt(0).toUpperCase() + cat.slice(1);
+      categorias.forEach(([cat,nombreBonito]) => {
+
         listaDesktop.innerHTML += `
           <li>
-            <button onclick="filtrarCategoria('${cat}')" data-cat="${cat}" class="categoria-btn w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 transition text-sm font-medium text-black">
-              ${nombreBonito}
+            <button onclick="filtrarCategoria('${jsEsc(cat)}')" data-cat="${esc(cat)}" class="categoria-btn w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 transition text-sm font-medium text-black">
+              ${esc(nombreBonito)}
             </button>
           </li>`;
         htmlMovil += `
           <li>
-            <button onclick="filtrarCategoria('${cat}'); toggleMenuMovil()" data-cat="${cat}" class="categoria-btn-movil w-full text-left px-3 py-2 rounded-lg bg-transparent hover:bg-zinc-800 transition text-sm font-medium text-white">
-              ${nombreBonito}
+            <button onclick="filtrarCategoria('${jsEsc(cat)}'); toggleMenuMovil()" data-cat="${esc(cat)}" class="categoria-btn-movil w-full text-left px-3 py-2 rounded-lg bg-transparent hover:bg-zinc-800 transition text-sm font-medium text-white">
+              ${esc(nombreBonito)}
             </button>
           </li>`;
       });
@@ -363,6 +408,7 @@
 
     function filtrarCategoria(categoria) {
       categoriaActiva = categoria;
+      f("fCategoria").value=categoria==="todos"?"":categoria;
       modoFavoritos = false;
       limpiarBusqueda();
       marcarCategoriaActiva(categoria);
@@ -395,7 +441,7 @@
     }
 
     function normalizarTexto(str) {
-      return str.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      return String(str??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     }
 
     function obtenerTextoBusqueda() {
@@ -419,37 +465,31 @@
     }
 
     function filtrarProductos() {
-      const textoBusquedaCrudo = obtenerTextoBusqueda();
-      const textoBusqueda = normalizarTexto(textoBusquedaCrudo);
-
-      let filtrados = todosLosProductos;
-
-      if (textoBusqueda) {
-        filtrados = filtrados.filter(p => normalizarTexto(p.nombre).includes(textoBusqueda));
-        mostrarSugerencias(filtrados, textoBusqueda);
-      } else {
-        ocultarSugerencias();
-        if (modoFavoritos) {
-          filtrados = filtrados.filter(p => favoritosUsuario.includes(p.id));
-        } else {
-          if (seccionActiva !== 'todos') {
-            filtrados = filtrados.filter(p => obtenerSeccionesDeProducto(p).includes(seccionActiva));
-          }
-          if (categoriaActiva !== 'todos') filtrados = filtrados.filter(p => p.categoria === categoriaActiva);
-        }
-      }
-
-      renderizarProductos(filtrados);
-      actualizarURL(textoBusquedaCrudo);
+      const textoBusquedaCrudo=obtenerTextoBusqueda(), q=normalizarTexto(textoBusquedaCrudo.trim());
+      const m=f('fMarca').value, c=f('fCategoria').value, t=f('fTalla').value, min=f('fMin').value, max=f('fMax').value;
+      categoriaActiva=c||'todos';
+      let filtrados=todosLosProductos.filter(p=>(!modoFavoritos||favoritosUsuario.includes(p.id))&&(seccionActiva==='todos'||obtenerSeccionesDeProducto(p).includes(seccionActiva))&&(!c||categoriaId(p)===c)&&(!m||marcaId(p)===m)&&(!t||disponibles(p).some(x=>x.nombre===t))&&(!f('fStock').checked||disponibles(p).length>0)&&(!min||Number(p.precio)>=Math.max(0,Number(min)))&&(!max||Number(p.precio)<=Math.max(0,Number(max)))&&(!q||q.split(/\s+/).every(w=>normalizarTexto(textoProducto(p)).includes(w))));
+      const orden=f('fOrden').value;
+      filtrados.sort((a,b)=>orden==='menor'?a.precio-b.precio:orden==='mayor'?b.precio-a.precio:orden==='nombre'?String(a.nombre).localeCompare(String(b.nombre),'es'):(b.fechaRegistro?.seconds||0)-(a.fechaRegistro?.seconds||0));
+      f('resultadoCuenta').textContent=(min&&max&&Number(min)>Number(max))?'El precio mínimo supera el máximo.':`${filtrados.length} producto(s)${modoFavoritos?' en favoritos':''}`;
+      if(q)mostrarSugerencias(filtrados,q);else ocultarSugerencias();
+      renderizarProductos(filtrados); actualizarURL(textoBusquedaCrudo);
     }
 
     function actualizarURL(textoBusqueda) {
-      const params = new URLSearchParams();
-      if (categoriaActiva !== 'todos' && !textoBusqueda) params.set('categoria', categoriaActiva);
-      if (seccionActiva !== 'todos' && !textoBusqueda) params.set('seccion', seccionActiva);
-      if (textoBusqueda) params.set('buscar', textoBusqueda);
-      const query = params.toString();
-      history.replaceState(null, '', query ? `?${query}` : window.location.pathname);
+      const p=new URLSearchParams();
+      if(seccionActiva!=='todos')p.set('seccion',seccionActiva);
+      if(modoFavoritos)p.set('favoritos','1');
+      for(const [id,key] of [['fMarca','marca'],['fCategoria','categoria'],['fTalla','talla'],['fMin','min'],['fMax','max'],['fOrden','orden']]) { const v=f(id).value;if(v&&v!=='recientes')p.set(key,v); }
+      if(f('fStock').checked)p.set('stock','1');if(textoBusqueda)p.set('buscar',textoBusqueda);
+      history.replaceState(null,'',p.size?'?'+p.toString():location.pathname);
+    }
+    function prepararFiltros() {
+      function llenar(id,opts) { const el=f(id);for(const [value,label] of opts)el.add(new Option(label,value)); }
+      llenar('fMarca',opcionesCatalogo('marca'));llenar('fCategoria',opcionesCatalogo('categoria'));
+      const tallas=[...new Set(todosLosProductos.flatMap(p=>disponibles(p).map(t=>t.nombre)))].sort((a,b)=>Number(a)-Number(b));llenar('fTalla',tallas.map(t=>[t,t+' MX']));
+      filtrosIds.forEach(id=>f(id).addEventListener('change',()=>{marcarCategoriaActiva(f('fCategoria').value||'todos');filtrarProductos();}));
+      f('limpiarFiltros').addEventListener('click',()=>{for(const id of filtrosIds){if(id==='fStock')f(id).checked=false;else f(id).value=id==='fOrden'?'recientes':'';}categoriaActiva='todos';seccionActiva='todos';modoFavoritos=false;limpiarBusqueda();marcarCategoriaActiva('todos');marcarSeccionActiva('todos');filtrarProductos();});
     }
 
     function mostrarSugerencias(filtrados, textoBusqueda) {
@@ -458,15 +498,15 @@
         const contenedor = document.getElementById(contenedorId);
         if (!contenedor) return;
         if (resultados.length === 0) {
-          contenedor.innerHTML = `<p class="text-sm text-gray-500 p-3">Sin resultados para "${textoBusqueda}"</p>`;
+          contenedor.innerHTML = `<p class="text-sm text-gray-500 p-3">Sin resultados para "${esc(textoBusqueda)}"</p>`;
         } else {
           contenedor.innerHTML = resultados.map(p => `
-            <div onclick="window.location.href='producto.html?id=${p.id}'"
+            <div onclick="window.location.href='producto.html?id=${encodeURIComponent(p.id).replace(/'/g,'%27')}'"
                  class="flex items-center gap-3 p-2 hover:bg-gray-100 cursor-pointer border-b border-gray-100 last:border-b-0">
-              <img src="${p.imagenes[0]}" class="w-10 h-10 object-cover rounded">
+              <img src="${esc(p.imagenes[0])}" class="w-10 h-10 object-contain rounded">
               <div class="flex-1 min-w-0">
-                <p class="text-sm font-medium text-black truncate">${p.nombre}</p>
-                <p class="text-xs text-gray-500">$${p.precio} MXN</p>
+                <p class="text-sm font-medium text-black truncate">${esc(p.nombre)}</p>
+                <p class="text-xs text-gray-500">$${esc(p.precio)} MXN</p>
               </div>
             </div>
           `).join('');
@@ -498,71 +538,34 @@
       productos.forEach(producto => {
         const esFavorito = favoritosUsuario.includes(producto.id);
         container.innerHTML += `
-          <div class="bg-zinc-900 rounded-xl shadow-lg p-3 hover:scale-105 transition duration-300">
-            <div class="relative cursor-pointer" onclick="window.location.href='producto.html?id=${producto.id}'">
-              <img src="${producto.imagenes[0]}"
-                   alt="${producto.nombre}"
+          <div class="bg-zinc-900 rounded-xl shadow-lg p-3 hover:scale-[1.02] transition duration-300 min-w-0">
+            <div class="relative cursor-pointer" onclick="window.location.href='producto.html?id=${encodeURIComponent(producto.id).replace(/'/g,'%27')}'">
+              <img src="${esc(producto.imagenes[0])}"
+                   alt="${esc(producto.nombre)}"
                    loading="lazy"
-                   class="rounded-lg mb-3 w-full h-[220px] object-cover">
-              <button onclick="event.stopPropagation(); toggleFavorito('${producto.id}', this)"
+                   class="rounded-lg mb-3 w-full h-36 sm:h-[220px] object-contain">
+              <button onclick="event.stopPropagation(); toggleFavorito('${jsEsc(producto.id)}', this)"
                       class="favorito-btn absolute top-2 right-2 w-8 h-8 rounded-full bg-black/50 flex items-center justify-center text-lg">
                 ${esFavorito ? '❤️' : '🤍'}
               </button>
             </div>
 
-            <h3 class="text-base font-semibold truncate cursor-pointer" onclick="window.location.href='producto.html?id=${producto.id}'">${producto.nombre}</h3>
-            <p class="text-gray-400 text-sm mb-2">$${producto.precio} MXN</p>
+            <h3 class="text-base font-semibold truncate cursor-pointer" onclick="window.location.href='producto.html?id=${encodeURIComponent(producto.id).replace(/'/g,'%27')}'">${esc(producto.nombre)}</h3>
+            <p class="text-gray-400 text-sm mb-2">${precioMX(producto.precio)} MXN</p>${fichaTarjeta(producto)}
 
-            <div class="flex gap-2">
-              <button onclick='agregarAlCarritoRapido(${JSON.stringify(producto)})' class="flex-1 bg-zinc-700 hover:bg-zinc-600 transition text-white px-2 py-2 rounded-lg text-xs font-semibold">
-                Añadir
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button onclick="abrirProducto('${jsEsc(producto.id)}',document.getElementById('fTalla').value)" class="flex-1 bg-zinc-700 hover:bg-zinc-600 transition text-white px-2 py-2 rounded-lg text-xs font-semibold">
+                Elegir talla
               </button>
-              <button onclick="window.location.href='producto.html?id=${producto.id}'" class="flex-1 bg-green-500 hover:bg-green-600 transition text-white px-2 py-2 rounded-lg text-xs font-semibold">
-                Compra ya
+              <button onclick="window.location.href='producto.html?id=${encodeURIComponent(producto.id).replace(/'/g,'%27')}'" class="flex-1 bg-green-500 hover:bg-green-600 transition text-white px-2 py-2 rounded-lg text-xs font-semibold">
+                Ver producto
               </button>
             </div>
           </div>`;
       });
     }
 
-    function agregarAlCarritoRapido(producto) {
-      let talla = 'Única';
-      let stockDisponible = producto.stock || 0;
-
-      if (producto.tallas && producto.tallas.length > 0 && typeof producto.tallas[0] === 'object') {
-        const tallaConStock = producto.tallas.find(t => t.stock > 0);
-        if (!tallaConStock) {
-          alert('Este producto no tiene stock disponible en ninguna talla.');
-          return;
-        }
-        talla = tallaConStock.nombre;
-        stockDisponible = tallaConStock.stock;
-      }
-
-      const claveUnica = `${producto.id}-${talla}`;
-      const existente = carrito.find(item => item.claveUnica === claveUnica);
-
-      if (existente) {
-        if (existente.cantidad >= stockDisponible) {
-          alert(`Ya tienes el máximo disponible (${stockDisponible}) de "${producto.nombre}" (talla ${talla}) en tu carrito.`);
-          return;
-        }
-        existente.cantidad += 1;
-      } else {
-        carrito.push({
-          id: producto.id,
-          nombre: producto.nombre,
-          precio: producto.precio,
-          imagenes: producto.imagenes,
-          talla: talla,
-          cantidad: 1,
-          claveUnica
-        });
-      }
-      guardarCarrito();
-      actualizarCarritoUI();
-      toggleCarrito();
-    }
+    function agregarAlCarritoRapido(producto) { abrirProducto(producto.id); }
 
     // ===== FAVORITOS =====
     async function cargarFavoritos() {
@@ -618,15 +621,7 @@
       actualizarCarritoUI();
     }
 
-    function obtenerStockLocal(productoId, talla) {
-      const producto = todosLosProductos.find(p => p.id === productoId);
-      if (!producto) return null;
-      if (producto.tallas && producto.tallas.length > 0 && typeof producto.tallas[0] === 'object') {
-        const t = producto.tallas.find(t => t.nombre === talla);
-        return t ? t.stock : 0;
-      }
-      return producto.stock || 0;
-    }
+    function obtenerStockLocal(id,talla) { const p=todosLosProductos.find(x=>x.id===id);return p? (tallasPublicas(p).find(t=>t.nombre===talla)?.stock||0):0; }
 
     function cambiarCantidad(clave, delta) {
       const item = carrito.find(i => (i.claveUnica || i.id) === clave);
@@ -635,7 +630,7 @@
       if (delta > 0) {
         const stock = obtenerStockLocal(item.id, item.talla);
         if (stock !== null && item.cantidad >= stock) {
-          alert(`No hay más stock disponible de "${item.nombre}" (talla ${item.talla}). Stock: ${stock}.`);
+          alert(`No hay más stock disponible de "${esc(item.nombre)}" (talla ${esc(item.talla)}). Stock: ${stock}.`);
           return;
         }
       }
@@ -677,17 +672,17 @@
         total += item.precio * item.cantidad;
         return `
           <div class="flex gap-3 items-center bg-zinc-800 rounded-lg p-3">
-            <img src="${item.imagenes[0]}" class="w-16 h-16 object-cover rounded">
+            <img src="${esc(fotoSegura(item.imagenes?.[0]))}" class="w-16 h-16 object-contain rounded">
             <div class="flex-1">
-              <p class="text-sm font-medium">${item.nombre}</p>
-              <p class="text-xs text-gray-400">Talla: ${item.talla || 'Única'} · $${item.precio} MXN</p>
+              <p class="text-sm font-medium">${esc(item.nombre)}</p>
+              <p class="text-xs text-gray-400">Talla: ${esc(item.talla || 'Única')} · $${esc(item.precio)} MXN</p>
               <div class="flex items-center gap-2 mt-1">
-                <button onclick="cambiarCantidad('${item.claveUnica || item.id}', -1)" class="bg-zinc-700 w-6 h-6 rounded text-sm">-</button>
-                <span class="text-sm">${item.cantidad}</span>
-                <button onclick="cambiarCantidad('${item.claveUnica || item.id}', 1)" class="bg-zinc-700 w-6 h-6 rounded text-sm">+</button>
+                <button onclick="cambiarCantidad('${jsEsc(item.claveUnica || item.id)}', -1)" class="bg-zinc-700 w-6 h-6 rounded text-sm">-</button>
+                <span class="text-sm">${esc(item.cantidad)}</span>
+                <button onclick="cambiarCantidad('${jsEsc(item.claveUnica || item.id)}', 1)" class="bg-zinc-700 w-6 h-6 rounded text-sm">+</button>
               </div>
             </div>
-            <button onclick="quitarDelCarrito('${item.claveUnica || item.id}')" class="text-red-500 text-sm">✕</button>
+            <button onclick="quitarDelCarrito('${jsEsc(item.claveUnica || item.id)}')" class="text-red-500 text-sm">✕</button>
           </div>`;
       }).join('');
 
