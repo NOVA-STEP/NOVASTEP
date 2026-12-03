@@ -16,6 +16,13 @@
       background: #444;
       border-radius: 4px;
     }
+    .crm-tab,.crm-secondary { border:1px solid #52525b; background:#18181b; color:#fff; padding:.7rem; border-radius:.65rem; font-size:.875rem; }
+    .crm-tab[aria-current="page"] { background:#fff; color:#111; border-color:#fff; font-weight:700; }
+    .crm-field { display:flex; flex-direction:column; gap:.4rem; font-size:.875rem; min-width:0; }
+    .crm-input { width:100%; min-width:0; color:#18181b; background:#fff; border-radius:.5rem; padding:.65rem; font-size:16px; }
+    .crm-primary { background:#fff; color:#18181b; font-weight:600; padding:.75rem; border-radius:.65rem; font-size:.875rem; }
+    .crm-primary:disabled { opacity:.5; cursor:not-allowed; }
+    #contenidoCuenta { overflow-wrap:anywhere; }
   </style>
 
   <!-- Firebase SDK -->
@@ -236,7 +243,7 @@
 
   <!-- CONTENIDO DE CUENTA -->
   <div id="contenidoCuenta" class="hidden flex-1">
-    <div class="max-w-2xl mx-auto p-4 md:p-6">
+    <div class="max-w-4xl mx-auto p-4 md:p-6">
 
       <!-- Info usuario -->
       <div class="flex items-center gap-3 mb-6">
@@ -247,29 +254,30 @@
         </div>
       </div>
 
-      <!-- MENÚ DE PESTAÑAS -->
-      <div class="flex border-b border-zinc-700 mb-6">
-        <button id="tabPerfil" onclick="cambiarTab('perfil')" class="flex-1 py-3 text-sm font-semibold border-b-2 border-green-500">
-          👤 Perfil
-        </button>
-        <button id="tabPedidos" onclick="cambiarTab('pedidos')" class="flex-1 py-3 text-sm font-semibold text-gray-500 border-b-2 border-transparent">
-          📦 Pedidos
-        </button>
-      </div>
-
+      <nav aria-label="Mi cuenta" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-6">
+        <button id="tabPerfil" type="button" onclick="cambiarTab('perfil')" class="crm-tab">Perfil</button>
+        <button id="tabPedidos" type="button" onclick="cambiarTab('pedidos')" class="crm-tab">Mis pedidos</button>
+        <button id="tabBeneficios" type="button" onclick="cambiarTab('beneficios')" class="crm-tab">Beneficios</button>
+        <button id="tabSoporte" type="button" onclick="cambiarTab('soporte')" class="crm-tab">Ayuda</button>
+      </nav>
       <!-- ===== TAB PERFIL ===== -->
       <div id="panelPerfil">
 
-        <div class="bg-zinc-900 rounded-2xl p-5 mb-5">
-          <label class="block text-sm text-gray-400 mb-2">Nombre para mostrar</label>
-          <div class="flex gap-2">
-            <input id="inputNombreCuenta" type="text" class="flex-1 px-3 py-2 rounded-lg text-black text-sm">
-            <button onclick="guardarNombreCuenta()" class="bg-green-500 hover:bg-green-600 transition px-4 py-2 rounded-lg text-sm">
-              Guardar
-            </button>
+        <form id="formPerfilCRM" class="bg-zinc-900 rounded-2xl p-4 sm:p-5 mb-5 space-y-4">
+          <h2 class="text-lg font-semibold">Mi perfil y preferencias</h2>
+          <p class="text-sm text-gray-400">Personaliza tu experiencia. Los datos son visibles para ti y el equipo autorizado de NOVA STEP.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="crm-field">Nombre <input id="inputNombreCuenta" maxlength="120" required autocomplete="name" class="crm-input"></label>
+            <label class="crm-field">Teléfono (opcional) <input id="crmTelefono" type="tel" maxlength="20" autocomplete="tel" class="crm-input"></label>
+            <label class="crm-field">Marca favorita <select id="crmMarca" class="crm-input"><option value="">Sin preferencia</option></select></label>
+            <label class="crm-field">Categoría favorita <select id="crmCategoria" class="crm-input"><option value="">Sin preferencia</option></select></label>
+            <label class="crm-field">Talla habitual MX (cm) <input id="crmTalla" inputmode="decimal" maxlength="5" placeholder="Ej. 26.5" class="crm-input"></label>
           </div>
-          <p id="mensajeNombreGuardado" class="hidden text-xs text-green-400 mt-1">Nombre actualizado ✓</p>
-        </div>
+          <label class="flex gap-3 items-start text-sm"><input type="checkbox" id="crmConsent" class="mt-1"> <span>Acepto recibir novedades y promociones de NOVA STEP. Puedo retirar mi consentimiento en cualquier momento.</span></label>
+          <a href="politicas.html#privacidad" class="text-sm underline text-gray-300">Aviso de privacidad</a>
+          <button id="crmSave" class="crm-primary w-full" type="submit" disabled>Guardar perfil</button>
+          <p id="crmPerfilStatus" role="status" class="text-sm text-gray-300">Cargando perfil…</p>
+        </form>
 
         <div class="bg-zinc-900 rounded-2xl p-5 mb-5">
           <div class="flex justify-between items-center mb-3">
@@ -319,6 +327,7 @@
           </div>
         </div>
 
+        <a href="listado.html?favoritos=1" class="block text-center bg-zinc-800 rounded-lg p-3 mb-3 text-sm">Ver mis productos favoritos</a>
         <button onclick="cerrarSesionUsuario()" class="w-full bg-red-500 hover:bg-red-600 transition text-white py-2 rounded-lg text-sm font-semibold">
           Cerrar sesión
         </button>
@@ -326,10 +335,27 @@
 
       <!-- ===== TAB PEDIDOS ===== -->
       <div id="panelPedidos" class="hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3"><h2 class="text-lg font-semibold">Historial y seguimiento</h2><button class="crm-secondary" onclick="cargarMisPedidos()">Actualizar</button></div>
+        <p id="crmPedidoStatus" role="status" class="text-sm text-gray-400 mb-3"></p>
         <div id="listaMisPedidos" class="space-y-2"></div>
         <p id="sinMisPedidos" class="hidden text-center text-gray-500 py-10">Aún no has hecho ningún pedido.</p>
       </div>
-
+      <section id="panelBeneficios" class="hidden space-y-4">
+        <div class="bg-zinc-900 rounded-2xl p-5 space-y-3"><h2 class="text-lg font-semibold">Beneficios y ofertas</h2><p id="crmPromoStatus" class="text-sm text-gray-300"></p><p class="text-sm text-gray-400">Las ofertas personalizadas aún no se publican desde el CRM. Consulta las ofertas disponibles en el catálogo.</p><a href="listado.html?seccion=ofertas" class="crm-primary block text-center">Ver ofertas</a><a href="listado.html?favoritos=1" class="crm-secondary block text-center">Mis favoritos</a><button onclick="cambiarTab('perfil')" class="text-sm underline">Cambiar mi consentimiento</button></div>
+      </section>
+      <section id="panelSoporte" class="hidden space-y-4">
+        <form id="formSoporteCRM" class="bg-zinc-900 rounded-2xl p-4 sm:p-5 space-y-3">
+          <h2 class="text-lg font-semibold">Atención al cliente</h2>
+          <p class="text-sm text-gray-400">Envía una consulta o solicita un cambio o devolución de un pedido entregado y pagado. El equipo revisará tu solicitud; no se realiza ningún reembolso automático.</p>
+          <label class="crm-field">Tipo<select id="crmTipo" class="crm-input"><option value="consulta">Consulta o aclaración</option><option value="devolucion">Cambio o devolución</option></select></label>
+          <label id="crmPedidoWrap" class="crm-field hidden">Pedido<select id="crmPedido" class="crm-input"><option value="">Selecciona un pedido</option></select></label>
+          <label class="crm-field">Asunto<input id="crmAsunto" maxlength="120" required class="crm-input"></label>
+          <label class="crm-field">Descripción<textarea id="crmDescripcion" maxlength="1000" rows="4" required class="crm-input" placeholder="Cuéntanos qué necesitas. No incluyas datos bancarios ni contraseñas."></textarea></label>
+          <button id="crmSend" type="submit" class="crm-primary w-full">Enviar solicitud</button><p id="crmSoporteStatus" role="status" class="text-sm text-gray-300"></p>
+          <a href="politicas.html#cambios" class="underline text-sm">Consultar políticas de cambios y devoluciones</a>
+        </form>
+        <div class="bg-zinc-900 rounded-2xl p-4 sm:p-5 space-y-3"><div class="flex justify-between items-center gap-2"><h2 class="font-semibold">Mis solicitudes</h2><button class="crm-secondary" onclick="cargarSoporteCRM()">Actualizar</button></div><div id="crmSolicitudes" class="space-y-2"></div><p id="crmSoporteListaStatus" role="status" class="text-sm text-gray-400"></p></div>
+      </section>
     </div>
   </div>
 
@@ -633,42 +659,34 @@
     let direccionesCuenta = [];
 
     function cambiarTab(tab) {
-      const tabPerfil = document.getElementById('tabPerfil');
-      const tabPedidos = document.getElementById('tabPedidos');
-      const panelPerfil = document.getElementById('panelPerfil');
-      const panelPedidos = document.getElementById('panelPedidos');
-
-      if (tab === 'perfil') {
-        tabPerfil.classList.add('border-green-500');
-        tabPerfil.classList.remove('text-gray-500', 'border-transparent');
-        tabPedidos.classList.remove('border-green-500');
-        tabPedidos.classList.add('text-gray-500', 'border-transparent');
-        panelPerfil.classList.remove('hidden');
-        panelPedidos.classList.add('hidden');
-      } else {
-        tabPedidos.classList.add('border-green-500');
-        tabPedidos.classList.remove('text-gray-500', 'border-transparent');
-        tabPerfil.classList.remove('border-green-500');
-        tabPerfil.classList.add('text-gray-500', 'border-transparent');
-        panelPedidos.classList.remove('hidden');
-        panelPerfil.classList.add('hidden');
-        cargarMisPedidos();
+      const tabs={perfil:'Perfil',pedidos:'Pedidos',beneficios:'Beneficios',soporte:'Soporte'};
+      if(!tabs[tab]) return;
+      for(const [k,v] of Object.entries(tabs)) {
+        document.getElementById('panel'+v).classList.toggle('hidden',k!==tab);
+        const button=document.getElementById('tab'+v);
+        if(k===tab) button.setAttribute('aria-current','page'); else button.removeAttribute('aria-current');
       }
+      if(!usuarioActual) return;
+      if(tab==='pedidos') cargarMisPedidos();
+      if(tab==='soporte') { cargarMisPedidos(); cargarSoporteCRM(); }
+      if(tab==='beneficios') mostrarConsentCRM();
     }
 
     // ===== LOGIN =====
     function iniciarSesionGoogle() {
       const provider = new firebase.auth.GoogleAuthProvider();
-      auth.signInWithPopup(provider).catch(console.error);
+      auth.signInWithPopup(provider).catch(e=>alert('No se pudo iniciar sesión: '+e.message));
     }
 
-    function cerrarSesionUsuario() {
-      auth.signOut();
-      window.location.href = 'index.html';
+    async function cerrarSesionUsuario() {
+      try { await auth.signOut(); window.location.href='index.html'; } catch(e) { alert(e.message); }
     }
 
     auth.onAuthStateChanged(async user => {
       usuarioActual = user;
+      limpiarCRM();
+      direccionesCuenta=[];
+      document.getElementById('listaDireccionesCuenta').replaceChildren();
 
       const linkAdmin = document.getElementById('linkAdmin');
 
@@ -777,26 +795,78 @@
         linkAdmin.classList.add('hidden');
       }
 
-      await cargarDireccionesCuenta();
+      cambiarTab('perfil');
+      await Promise.allSettled([cargarPerfilCRM(user),cargarDireccionesCuenta()]);
     });
 
-    // ===== PERFIL: NOMBRE =====
-    async function guardarNombreCuenta() {
-      const nuevoNombre = document.getElementById('inputNombreCuenta').value.trim();
-      if (!nuevoNombre) return;
-      try {
-        await usuarioActual.updateProfile({ displayName: nuevoNombre });
-        document.getElementById('nombreUsuarioTop').textContent = nuevoNombre;
-        document.getElementById('mensajeNombreGuardado').classList.remove('hidden');
-      } catch (error) {
-        alert('Error al actualizar nombre: ' + error.message);
-      }
+    // ===== CRM DEL CLIENTE =====
+    const crmEl=id=>document.getElementById(id);
+    const crmStamp=()=>firebase.firestore.FieldValue.serverTimestamp();
+    const crmVigente=u=>!!u&&usuarioActual?.uid===u.uid&&auth.currentUser?.uid===u.uid;
+    const crmMoney=n=>new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN'}).format(Number(n)||0);
+    const crmEstado=s=>({pendiente:'Pendiente',confirmado:'Confirmado',en_preparacion:'En preparación',enviado:'Enviado',entregado:'Entregado',cancelado:'Cancelado',abierta:'Abierta',en_atencion:'En atención',resuelta:'Resuelta'})[s]||'Sin estado';
+    function crmNode(tag,text,cls){const n=document.createElement(tag);if(text!==null&&text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
+    function crmButton(text,fn){const b=crmNode('button',text,'crm-secondary');b.type='button';b.onclick=fn;return b;}
+    let perfilCRM=null,pedidosCRM=[],perfilListoCRM=false;
+    function limpiarCRM(){
+      perfilCRM=null;pedidosCRM=[];perfilListoCRM=false;
+      crmEl('formPerfilCRM').reset();crmEl('formSoporteCRM').reset();
+      for(const id of ['listaMisPedidos','crmSolicitudes'])crmEl(id).replaceChildren();
+      for(const id of ['crmPerfilStatus','crmPedidoStatus','crmSoporteStatus','crmSoporteListaStatus','crmPromoStatus'])crmEl(id).textContent='';
+      crmEl('crmSave').disabled=true;crmEl('crmSend').disabled=true;
+      cargarSelectorPedidosCRM();actualizarTipoCRM();
+      crmEl('formDireccionCuenta').classList.add('hidden');
     }
+    function mostrarConsentCRM(){crmEl('crmPromoStatus').textContent=perfilCRM?.aceptaPromociones===true?'Aceptaste recibir novedades. Puedes retirar el consentimiento desde Perfil.':'No has autorizado mensajes promocionales. Puedes cambiarlo desde Perfil.';}
+    function poblarPreferenciaCRM(id,items,current){const select=crmEl(id);select.replaceChildren(new Option('Sin preferencia',''));const values=new Set();for(const d of items){const name=String(d.nombre||'').trim();if(d.activo!==false&&name&&name.length<=120&&!values.has(name)){select.add(new Option(name,name));values.add(name);}}if(current&&!values.has(current))select.add(new Option(current+' (guardada)',current));select.value=current||'';}
+    async function cargarPerfilCRM(u){
+      crmEl('crmPerfilStatus').textContent='Cargando perfil…';
+      try{
+        const ref=db.collection('usuarios').doc(u.uid);
+        const data=await db.runTransaction(async tx=>{
+          const snap=await tx.get(ref);if(!crmVigente(u))throw Error('Sesión cambió.');
+          if(snap.exists)return snap.data();
+          const p={nombre:String(u.displayName||'').slice(0,120),correo:u.email||'',telefono:'',marcaPreferida:'',categoriaPreferida:'',tallaPreferida:'',aceptaPromociones:false,fechaRegistro:crmStamp(),ultimaActividad:crmStamp()};tx.set(ref,p);return p;
+        });
+        const [brands,cats]=await Promise.allSettled([db.collection('marcas').get(),db.collection('categorias').get()]);
+        if(!crmVigente(u))return;
+        perfilCRM=data;crmEl('inputNombreCuenta').value=data.nombre||u.displayName||'';crmEl('crmTelefono').value=data.telefono||'';crmEl('crmTalla').value=data.tallaPreferida||'';crmEl('crmConsent').checked=data.aceptaPromociones===true;
+        poblarPreferenciaCRM('crmMarca',brands.status==='fulfilled'?brands.value.docs.map(d=>d.data()):[],data.marcaPreferida);
+        poblarPreferenciaCRM('crmCategoria',cats.status==='fulfilled'?cats.value.docs.map(d=>d.data()):[],data.categoriaPreferida);
+        crmEl('nombreUsuarioTop').textContent=data.nombre||u.displayName||u.email||'Mi cuenta';
+        perfilListoCRM=true;crmEl('crmSave').disabled=false;crmEl('crmSend').disabled=false;mostrarConsentCRM();
+        crmEl('crmPerfilStatus').textContent=brands.status==='fulfilled'&&cats.status==='fulfilled'?'':'Perfil cargado. No se pudieron consultar todas las preferencias del catálogo.';
+      }catch(e){if(!crmVigente(u))return;crmEl('crmPerfilStatus').textContent='No se pudo cargar el perfil. Comprueba las reglas de Firebase o vuelve a iniciar sesión.';console.error(e);}
+    }
+    async function guardarPerfilCRM(e){e.preventDefault();const u=usuarioActual;if(!crmVigente(u)||!perfilListoCRM)return;const btn=crmEl('crmSave'),status=crmEl('crmPerfilStatus');if(btn.disabled)return;
+      const nombre=crmEl('inputNombreCuenta').value.trim(),telefono=crmEl('crmTelefono').value.trim(),talla=crmEl('crmTalla').value.trim().replace(',','.');
+      if(!nombre||nombre.length>120||telefono.length>20||(telefono&&!/^\+?[0-9 ()-]{7,20}$/.test(telefono))||(talla&&(!/^\d{1,2}(\.5)?$/.test(talla)||Number(talla)<10||Number(talla)>40))){status.textContent='Revisa tu nombre, teléfono y talla MX (10 a 40, en medios números).';return;}
+      const p={nombre,correo:u.email||'',telefono,tallaPreferida:talla,marcaPreferida:crmEl('crmMarca').value,categoriaPreferida:crmEl('crmCategoria').value,aceptaPromociones:crmEl('crmConsent').checked,ultimaActividad:crmStamp()};
+      btn.disabled=true;status.textContent='Guardando…';
+      try{await db.collection('usuarios').doc(u.uid).update(p);if(!crmVigente(u))return;perfilCRM={...perfilCRM,...p};crmEl('nombreUsuarioTop').textContent=nombre;crmEl('nombreUsuarioSidebar').textContent=nombre;crmEl('nombreUsuarioSidebarMovil').textContent=nombre;mostrarConsentCRM();status.textContent='Perfil actualizado.';try{await u.updateProfile({displayName:nombre});}catch{if(crmVigente(u))status.textContent='Perfil guardado en CRM. El nombre de Authentication no pudo sincronizarse.';}}
+      catch(e){if(crmVigente(u))status.textContent='No se pudo guardar el perfil: '+(e.code==='permission-denied'?'permiso denegado.':e.message);}
+      finally{if(crmVigente(u))btn.disabled=false;}
+    }
+    function cargarSelectorPedidosCRM(){const sel=crmEl('crmPedido'),old=sel.value;sel.replaceChildren(new Option('Selecciona un pedido',''));for(const p of pedidosCRM.filter(p=>p.estado==='entregado'&&p.estadoPago==='pagado'))sel.add(new Option('Pedido #'+p.numeroPedido,p.id));if([...sel.options].some(o=>o.value===old))sel.value=old;}
+    function actualizarTipoCRM(){const isReturn=crmEl('crmTipo').value==='devolucion';crmEl('crmPedidoWrap').classList.toggle('hidden',!isReturn);crmEl('crmPedido').required=isReturn;}
+    async function cargarSoporteCRM(){const u=usuarioActual;if(!crmVigente(u))return;const box=crmEl('crmSolicitudes'),status=crmEl('crmSoporteListaStatus');status.textContent='Consultando solicitudes…';
+      try{const snap=await db.collection('solicitudesSoporte').where('usuarioId','==',u.uid).where('origen','==','cliente').get({source:'server'});if(!crmVigente(u))return;const rows=snap.docs.map(d=>d.data()).sort((a,b)=>(b.fecha?.seconds||0)-(a.fecha?.seconds||0));box.replaceChildren();for(const x of rows){const card=crmNode('article',null,'bg-zinc-800 rounded-lg p-3 space-y-1 text-sm');card.append(crmNode('strong',x.asunto),crmNode('p',crmEstado(x.estado)+' · '+formatearFechaPedido(x.fecha),'text-gray-300'),crmNode('p',x.descripcion));if(x.pedidoId)card.append(crmNode('p','Solicitud de cambio o devolución. Sujeta a revisión.','text-gray-400 text-xs'));box.append(card);}status.textContent=rows.length?'':'No tienes solicitudes.';}
+      catch(e){if(crmVigente(u)){box.replaceChildren();status.textContent='No se pudieron consultar las solicitudes. Pulsa Actualizar.';}}
+    }
+    async function enviarSoporteCRM(e){e.preventDefault();const u=usuarioActual,btn=crmEl('crmSend'),status=crmEl('crmSoporteStatus');if(!crmVigente(u)||!perfilListoCRM||btn.disabled)return;const tipo=crmEl('crmTipo').value,asunto=crmEl('crmAsunto').value.trim(),descripcion=crmEl('crmDescripcion').value.trim();const pedidoId=tipo==='devolucion'?crmEl('crmPedido').value:'';const pedido=pedidosCRM.find(p=>p.id===pedidoId&&p.estado==='entregado'&&p.estadoPago==='pagado');
+      if(!asunto||asunto.length>120||!descripcion||descripcion.length>1000||(tipo==='devolucion'&&!pedido)){status.textContent='Completa los campos y selecciona un pedido elegible.';return;}
+      btn.disabled=true;status.textContent='Enviando…';try{await db.collection('solicitudesSoporte').add({clienteId:'u_'+u.uid,usuarioId:u.uid,origen:'cliente',tipo,pedidoId,asunto,descripcion,estado:'abierta',fecha:crmStamp()});if(!crmVigente(u))return;crmEl('formSoporteCRM').reset();actualizarTipoCRM();status.textContent='Solicitud enviada. Consulta su estado en Mis solicitudes.';await cargarSoporteCRM();}catch(e){if(crmVigente(u))status.textContent='No se pudo enviar: '+(e.code==='permission-denied'?'permiso denegado o pedido no elegible.':e.message);}finally{if(crmVigente(u))btn.disabled=false;}
+    }
+    crmEl('formPerfilCRM').addEventListener('submit',guardarPerfilCRM);
+    crmEl('formSoporteCRM').addEventListener('submit',enviarSoporteCRM);
+    crmEl('crmTipo').addEventListener('change',actualizarTipoCRM);
 
     // ===== PERFIL: DIRECCIONES =====
     async function cargarDireccionesCuenta() {
       try {
-        const snapshot = await db.collection('usuarios').doc(usuarioActual.uid).collection('direcciones').get();
+        const u=usuarioActual;if(!u)return;
+        const snapshot = await db.collection('usuarios').doc(u.uid).collection('direcciones').get();
+        if(!crmVigente(u))return;
         direccionesCuenta = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         renderizarDireccionesCuenta();
       } catch (error) {
@@ -815,16 +885,12 @@
       }
       sinDirecciones.classList.add('hidden');
 
-      contenedor.innerHTML = direccionesCuenta.map(d => `
-        <div class="bg-zinc-800 rounded-lg p-3 text-sm">
-          <p class="font-medium">${d.nombre} · ${d.telefono}</p>
-          <p class="text-gray-400 text-xs">${d.calle}, ${d.colonia}, ${d.ciudad}, ${d.estado}, CP ${d.cp}</p>
-          <div class="flex gap-3 mt-2">
-            <button onclick='editarDireccionCuenta(${JSON.stringify(d)})' class="text-xs text-blue-400 hover:underline">Editar</button>
-            <button onclick="eliminarDireccionCuenta('${d.id}')" class="text-xs text-red-400 hover:underline">Eliminar</button>
-          </div>
-        </div>
-      `).join('');
+      contenedor.replaceChildren();
+      for(const d of direccionesCuenta){
+        const card=crmNode('div',null,'bg-zinc-800 rounded-lg p-3 text-sm');
+        card.append(crmNode('p',`${d.nombre} · ${d.telefono}`,'font-medium'),crmNode('p',`${d.calle}, ${d.colonia}, ${d.ciudad}, ${d.estado}, CP ${d.cp}`,'text-gray-400 text-xs'));
+        const actions=crmNode('div',null,'flex flex-wrap gap-2 mt-2');actions.append(crmButton('Editar',()=>editarDireccionCuenta(d)),crmButton('Eliminar',()=>eliminarDireccionCuenta(d.id)));card.append(actions);contenedor.append(card);
+      }
     }
 
     function mostrarFormNuevaDireccionCuenta() {
@@ -986,44 +1052,29 @@
     }
 
     async function cargarMisPedidos() {
-      const contenedor = document.getElementById('listaMisPedidos');
-      const sinPedidos = document.getElementById('sinMisPedidos');
-
+      const u=usuarioActual; if(!u) return;
+      const contenedor=crmEl('listaMisPedidos'), sinPedidos=crmEl('sinMisPedidos');
+      crmEl('crmPedidoStatus').textContent='Consultando pedidos…';
       try {
-        const snapshot = await db.collection('pedidos').where('usuarioId', '==', usuarioActual.uid).get();
-        let pedidos = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        pedidos.sort((a, b) => (b.fechaCreacion?.seconds || 0) - (a.fechaCreacion?.seconds || 0));
-
-        if (pedidos.length === 0) {
-          contenedor.innerHTML = '';
-          sinPedidos.classList.remove('hidden');
-          return;
+        const snap=await db.collection('pedidos').where('usuarioId','==',u.uid).get({source:'server'});
+        if(!crmVigente(u))return;
+        pedidosCRM=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(b.fechaCreacion?.seconds||0)-(a.fechaCreacion?.seconds||0));
+        contenedor.replaceChildren(); sinPedidos.classList.toggle('hidden',pedidosCRM.length!==0);
+        for(const p of pedidosCRM){
+          const card=crmNode('article',null,'bg-zinc-900 rounded-xl p-4 text-sm space-y-2');
+          const header=crmNode('div',null,'flex flex-wrap justify-between gap-2');
+          header.append(crmNode('strong','Pedido #'+p.numeroPedido),crmNode('span',crmEstado(p.estado),'text-gray-300'));card.append(header);
+          card.append(crmNode('p',formatearFechaPedido(p.fechaCreacion),'text-gray-400 text-xs'));
+          for(const line of p.productos||[]) card.append(crmNode('p',`${line.nombre} · Talla ${line.talla} MX · ${line.cantidad} par(es)`));
+          card.append(crmNode('p','Total: '+crmMoney(p.subtotal),'font-semibold'),crmNode('p','Pago: '+(p.estadoPago==='pagado'?'Registrado':'Pendiente de registro'),'text-gray-300'));
+          if(p.numeroGuia||p.paqueteria) card.append(crmNode('p','Paquetería: '+(p.paqueteria||'—')),crmNode('p','Guía: '+(p.numeroGuia||'—'),'font-semibold'));
+          if(p.fechaEntrega) card.append(crmNode('p','Entregado: '+formatearFechaPedido(p.fechaEntrega),'text-gray-400'));
+          if(p.estado==='pendiente')card.append(crmButton('Cancelar pedido',()=>cancelarMiPedido(p.id)));
+          if(p.estado==='entregado'&&p.estadoPago==='pagado')card.append(crmButton('Solicitar cambio o devolución',()=>{cambiarTab('soporte');crmEl('crmTipo').value='devolucion';actualizarTipoCRM();crmEl('crmPedido').value=p.id;crmEl('crmAsunto').value='Cambio o devolución';}));
+          contenedor.append(card);
         }
-        sinPedidos.classList.add('hidden');
-
-        contenedor.innerHTML = pedidos.map(p => `
-          <div class="bg-zinc-900 rounded-lg p-4 text-sm">
-            <div class="flex justify-between items-start mb-1">
-              <p class="font-medium">Pedido #${p.numeroPedido}</p>
-              <p class="text-xs">${etiquetaEstadoPedido(p.estado)}</p>
-            </div>
-            <p class="text-xs text-gray-400 mb-2">${formatearFechaPedido(p.fechaCreacion)}</p>
-            <p class="text-xs text-gray-300">
-              ${p.productos.map(prod => `• ${prod.nombre} (${prod.talla}) x${prod.cantidad}`).join('<br>')}
-            </p>
-            <p class="text-xs font-semibold mt-1">Subtotal: $${p.subtotal} MXN</p>
-            ${p.estado === 'pendiente' ? `
-              <button onclick="cancelarMiPedido('${p.id}')" class="mt-2 w-full bg-red-500 hover:bg-red-600 transition text-white py-1.5 rounded-lg text-xs">
-                Cancelar pedido
-              </button>
-            ` : ''}
-          </div>
-        `).join('');
-      } catch (error) {
-        console.error('Error al cargar mis pedidos:', error);
-        contenedor.innerHTML = '';
-        sinPedidos.classList.remove('hidden');
-      }
+        cargarSelectorPedidosCRM(); crmEl('crmPedidoStatus').textContent='';
+      } catch(e){ if(!crmVigente(u))return; pedidosCRM=[];contenedor.replaceChildren();sinPedidos.classList.add('hidden');cargarSelectorPedidosCRM();crmEl('crmPedidoStatus').textContent='No se pudieron consultar los pedidos. Pulsa Actualizar.'; }
     }
 
     async function cancelarMiPedido(pedidoId) {
