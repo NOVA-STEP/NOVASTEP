@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Panel Admin - EPHEMERAL</title>
-  <link rel="icon" type="image/png" href="images/Logo.png">
+  <title>Panel Admin - NOVA STEP</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2212%22%20fill%3D%22%23e4e4e7%22%2F%3E%3Cpath%20d%3D%22M35%2049h50v34H35z%20M46%2049V38h28v11%22%20fill%3D%22none%22%20stroke%3D%22%2371717a%22%20stroke-width%3D%224%22%20stroke-linejoin%3D%22round%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%22101%22%20font-family%3D%22sans-serif%22%20font-size%3D%2210%22%20text-anchor%3D%22middle%22%20fill%3D%22%2352525b%22%3ENOVA%20STEP%3C%2Ftext%3E%3C%2Fsvg%3E">
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
   <style>body { font-family: 'Inter', sans-serif; }</style>
@@ -16,18 +16,17 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script>
-   const firebaseConfig = {
-  apiKey: "AIzaSyBRiwMJXARmUwZqbqYNo6ZxUKpUsPUIZrw",
-  authDomain: "novastep-9d70a.firebaseapp.com",
-  projectId: "novastep-9d70a",
-  storageBucket: "novastep-9d70a.firebasestorage.app",
-  messagingSenderId: "517930053628",
-  appId: "1:517930053628:web:5665320fc70779963f8c79"
-};
-
-firebase.initializeApp(firebaseConfig);
-const db = firebase.firestore();
-const auth = firebase.auth();
+    const firebaseConfig = {
+      apiKey: "AIzaSyBRiwMJXARmUwZqbqYNo6ZxUKpUsPUIZrw",
+      authDomain: "novastep-9d70a.firebaseapp.com",
+      projectId: "novastep-9d70a",
+      storageBucket: "novastep-9d70a.firebasestorage.app",
+      messagingSenderId: "517930053628",
+      appId: "1:517930053628:web:5665320fc70779963f8c79"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const auth = firebase.auth();
   </script>
 </head>
 
@@ -58,7 +57,7 @@ const auth = firebase.auth();
       <div class="max-w-6xl mx-auto px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
 
         <div class="flex items-center justify-between sm:justify-start gap-3">
-          <img src="images/LogoCompleto.png" alt="EPHEMERAL" class="h-10 object-contain">
+          <span class="inline-flex items-center h-10 md:h-12 text-base sm:text-xl font-bold tracking-wider text-black whitespace-nowrap">NOVA STEP</span>
           <span class="text-sm font-semibold text-gray-500">Panel Admin</span>
         </div>
 
@@ -160,6 +159,22 @@ const auth = firebase.auth();
       <div id="listaProductos" class="grid grid-cols-2 md:grid-cols-3 gap-4"></div>
 
     </div>
+    <footer id="nova-step-footer" class="bg-white text-black border-t border-gray-200">
+      <div class="max-w-7xl mx-auto px-4 py-6 text-center">
+        <a href="index.html" class="text-lg font-bold tracking-[0.25em] hover:text-zinc-600 transition">NOVA STEP</a>
+        <p class="text-sm text-gray-600 mt-1">Calzado para hombres y mujeres</p>
+        <nav aria-label="Políticas de la tienda" class="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-xs text-gray-600">
+          <a href="politicas.html#envios" class="hover:text-black hover:underline">Envíos</a>
+          <span aria-hidden="true">·</span>
+          <a href="politicas.html#cambios" class="hover:text-black hover:underline">Cambios y devoluciones</a>
+          <span aria-hidden="true">·</span>
+          <a href="politicas.html#privacidad" class="hover:text-black hover:underline">Privacidad</a>
+          <span aria-hidden="true">·</span>
+          <a href="politicas.html" class="hover:text-black hover:underline">Términos</a>
+        </nav>
+        <p class="text-[11px] text-gray-500 mt-4">© 2026 NOVA STEP.</p>
+      </div>
+    </footer>
   </div>
 
   <!-- PANEL LATERAL DE PEDIDOS -->
@@ -220,7 +235,7 @@ const auth = firebase.auth();
   <!-- PLANTILLA DE RECIBO (oculta, se convierte a imagen) -->
   <div id="reciboParaImagen" style="position: fixed; top: -9999px; left: -9999px; width: 380px; background: #ffffff; font-family: 'Inter', sans-serif; padding: 28px; color: #111;">
     <div style="text-align: center; margin-bottom: 18px;">
-      <img src="images/LogoCompleto.png" alt="EPHEMERAL" style="height: 50px; object-fit: contain; margin: 0 auto;">
+      <p style="font-size: 25px; font-weight: 700; letter-spacing: 2px; margin: 0;">NOVA STEP</p>
       <p style="font-size: 11px; color: #777; margin: 6px 0 0;">Calidad • Estilo • Exclusividad</p>
     </div>
     <div style="border-top: 2px solid #22c55e; padding-top: 14px; text-align: center; margin-bottom: 16px;">
@@ -244,10 +259,7 @@ const auth = firebase.auth();
 
   <script>
     const IMGBB_WORKER_URL = "https://novastep-images.ephemeralpagweb.workers.dev/upload";
-   const UID_ADMINS = [
-  "5lUaf5oBOBgjRfF19Jv5ChDi9xg1",
-  "1wUaEdGOenXCs7tWYMx7Zut1x6i2"
-];
+    const UID_ADMINS = ["5lUaf5oBOBgjRfF19Jv5ChDi9xg1", "1wUaEdGOenXCs7tWYMx7Zut1x6i2"];
     let urlsImagenesSubidas = [];
     let todosLosProductosAdmin = [];
     let pedidosPendientes = [];
@@ -281,7 +293,7 @@ const auth = firebase.auth();
       } catch (error) {
         // URL inválida: se usa el respaldo.
       }
-      return 'images/Logo.png';
+      return 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2212%22%20fill%3D%22%23e4e4e7%22%2F%3E%3Cpath%20d%3D%22M35%2049h50v34H35z%20M46%2049V38h28v11%22%20fill%3D%22none%22%20stroke%3D%22%2371717a%22%20stroke-width%3D%224%22%20stroke-linejoin%3D%22round%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%22101%22%20font-family%3D%22sans-serif%22%20font-size%3D%2210%22%20text-anchor%3D%22middle%22%20fill%3D%22%2352525b%22%3ENOVA%20STEP%3C%2Ftext%3E%3C%2Fsvg%3E';
     }
 
     function obtenerPedidoPorId(id) {
@@ -968,7 +980,7 @@ const auth = firebase.auth();
       if ('Notification' in window && Notification.permission === 'granted') {
         new Notification('📦 Nuevo pedido recibido', {
           body: `Pedido #${pedido.numeroPedido} · $${pedido.subtotal} MXN`,
-          icon: 'images/Logo.png'
+          icon: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20120%20120%22%3E%3Crect%20width%3D%22120%22%20height%3D%22120%22%20rx%3D%2212%22%20fill%3D%22%23e4e4e7%22%2F%3E%3Cpath%20d%3D%22M35%2049h50v34H35z%20M46%2049V38h28v11%22%20fill%3D%22none%22%20stroke%3D%22%2371717a%22%20stroke-width%3D%224%22%20stroke-linejoin%3D%22round%22%2F%3E%3Ctext%20x%3D%2260%22%20y%3D%22101%22%20font-family%3D%22sans-serif%22%20font-size%3D%2210%22%20text-anchor%3D%22middle%22%20fill%3D%22%2352525b%22%3ENOVA%20STEP%3C%2Ftext%3E%3C%2Fsvg%3E'
         });
       }
     }
