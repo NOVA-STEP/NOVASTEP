@@ -687,6 +687,12 @@
         return;
       }
 
+      if (new Set(carrito.map(item => item.id)).size > 4) {
+        errorEl.textContent = 'Por ahora puedes incluir hasta 4 modelos/colores distintos por pedido. Divide tu compra en dos pedidos si necesitas más.';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+
       // Solo guardar una dirección cuando el usuario escribió una NUEVA.
       // Si eligió una guardada, no la duplicamos.
       if (!usandoDireccionGuardada &&
