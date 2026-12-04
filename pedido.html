@@ -21,6 +21,7 @@
 
   <script src="firebase-config.js"></script>
   <script src="admin-auth.js"></script>
+<script src="promociones-core.js"></script>
 </head>
 
 <body class="bg-black text-white min-h-screen flex flex-col">
@@ -201,6 +202,7 @@
           <span>Subtotal de productos:</span>
           <span id="subtotalTexto">$0 MXN</span>
         </div>
+<div class="border-t border-zinc-700 mt-4 pt-4 space-y-3"><label for="promoCode" class="block text-sm font-semibold">¿Tienes un cupón?</label><div class="flex flex-wrap gap-2"><input id="promoCode" maxlength="30" autocomplete="off" placeholder="NOVA10" class="min-w-0 flex-1 rounded bg-white text-black p-2"/><button type="button" id="promoApply" class="bg-zinc-700 px-3 py-2 rounded">Aplicar / actualizar</button><button type="button" id="promoRemove" class="underline text-sm">Quitar cupón</button></div><p id="promoStatus" class="text-sm text-zinc-300" role="status"></p><div class="flex justify-between text-sm"><span>Descuento</span><span id="promoDiscount" class="text-green-400">$0.00</span></div><div class="flex justify-between font-bold text-lg"><span>Total de productos</span><span id="promoTotal">$0.00</span></div><p class="text-xs text-zinc-400">Una promoción por pedido. Los cupones requieren iniciar sesión. Se consume un uso al registrar el pedido; no se restituye al cancelarlo. El envío no está incluido.</p></div>
         <p class="text-xs text-zinc-400 mt-2">Hasta 4 modelos/colores, 10 líneas de tallas y 20 pares por línea. El envío, si aplica, se acuerda por separado; no está incluido en este subtotal.</p>
         <a href="listado.html?seccion=ofertas" class="inline-block mt-3 text-sm underline text-zinc-300">Consultar ofertas del catálogo</a>
       </div>
@@ -363,10 +365,24 @@
     let direccionesGuardadas = [], direccionSeleccionadaId = null, numeroPedidoGenerado = null, referenciaPedido = '', subtotalCalculado = 0;
     let stockPorProducto = new Map(), intento = null, cpSecuencia = 0;
     let problemaCarga = '';
+    let promoCampaigns=[],promoCode='',promoSelection=null,promoFinal=null,promoGeneration=0,promoLoading=false,promoFailed=false;
+    function seleccionarPromo(items,products,campaigns=promoCampaigns){return usuarioActual?NovaPromo.best(campaigns,items,products,promoCode):null;}
+    function renderPromo(){
+      promoSelection=seleccionarPromo(carrito,stockPorProducto);
+      E('promoDiscount').textContent=NovaPromo.cash(-(promoSelection?.descuentoCentavos||0));
+      E('promoTotal').textContent=NovaPromo.cash(promoSelection?.totalCentavos??NovaPromo.total(carrito));
+      E('promoStatus').textContent=!usuarioActual?'Inicia sesión para usar cupones y promociones.':promoLoading?'Verificando beneficios…':promoFailed?'No se pudieron consultar los beneficios. Pulsa Aplicar / actualizar.':promoSelection?promoSelection.nombre+(promoSelection.codigo?' · '+promoSelection.codigo:'')+' aplicado.':promoCode?'Cupón no disponible o no cumple los requisitos. Quítalo o vuelve a consultar.':'No hay descuentos aplicables.';
+      E('promoCode').disabled=ocupado||!usuarioActual;E('promoApply').disabled=ocupado||promoLoading||!usuarioActual;E('promoRemove').disabled=ocupado||!usuarioActual;
+    }
+    async function cargarPromoCheckout(){const g=++promoGeneration,uid=usuarioActual?.uid;promoLoading=!!uid;promoFailed=false;if(!uid){promoCampaigns=[];promoCode='';E('promoCode').value='';renderPromo();actualizarBoton();return;}renderPromo();actualizarBoton();try{const arr=await NovaPromo.load(db,uid,true);if(g!==promoGeneration)return;promoCampaigns=arr;}catch{if(g!==promoGeneration)return;promoCampaigns=[];promoFailed=true;}finally{if(g===promoGeneration){promoLoading=false;renderPromo();actualizarBoton();}}}
+    E('promoApply').onclick=()=>{if(ocupado)return;promoCode=NovaPromo.code(E('promoCode').value);E('promoCode').value=promoCode;if(promoCode&&!NovaPromo.validCode(promoCode)){promoCode='';E('promoCode').value='';mostrarError('Código de cupón inválido.');return;}cargarPromoCheckout();};
+    E('promoRemove').onclick=()=>{if(ocupado)return;promoCode='';E('promoCode').value='';cargarPromoCheckout();};
+    E('promoCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();E('promoApply').click();}});
+
     function guardarCarritoStorage(){try{sessionStorage.setItem('carrito',JSON.stringify(carrito));}catch{}}
     function calcularSubtotal(){return carrito.reduce((s,x)=>s+x.precio*x.cantidad,0);}
     function obtenerStockDisponible(item){const p=stockPorProducto.get(item.id);if(!p||p.activo!==true)return 0;const t=(Array.isArray(p.tallas)?p.tallas:[]).find(x=>normalTalla(x.nombre)===item.talla);return Number.isSafeInteger(t?.stock)&&t.stock>0?t.stock:0;}
-    function actualizarBoton(){const b=E('btnConfirmarPedido');b.disabled=ocupado||!authLista||inicializando||terminado||!carrito.length;b.textContent=ocupado?'Verificando y registrando…':'Registrar pedido';}
+    function actualizarBoton(){const b=E('btnConfirmarPedido');b.disabled=ocupado||!authLista||inicializando||terminado||!carrito.length||promoLoading||!!(usuarioActual&&(promoFailed||promoCode&&!promoSelection));b.textContent=ocupado?'Verificando y registrando…':'Registrar pedido';}
     function mostrarError(msg){E('errorPedido').textContent=msg;E('errorPedido').classList.remove('hidden');E('errorPedido').focus();}
     function cambiarCantidadPedido(clave,delta){if(ocupado||terminado)return;const item=carrito.find(x=>x.claveUnica===clave);if(!item)return;if(delta>0&&(item.cantidad>=20||item.cantidad>=obtenerStockDisponible(item)))return;item.cantidad+=delta;if(item.cantidad<=0)carrito=carrito.filter(x=>x!==item);guardarCarritoStorage();renderizarResumen();}
     function quitarDelCarritoPedido(clave){if(ocupado||terminado)return;carrito=carrito.filter(x=>x.claveUnica!==clave);guardarCarritoStorage();renderizarResumen();}
@@ -386,7 +402,7 @@
         const controls=nodo('div','flex items-center gap-2 mt-1');const cls='bg-zinc-700 hover:bg-zinc-600 w-8 h-8 rounded text-sm disabled:opacity-40';controls.append(boton('−',cls,()=>cambiarCantidadPedido(x.claveUnica,-1),ocupado),nodo('span','text-sm min-w-[1rem] text-center',String(x.cantidad)),boton('+',cls,()=>cambiarCantidadPedido(x.claveUnica,1),ocupado||x.cantidad>=20||x.cantidad>=stock));info.append(controls);row.append(info);
         const cost=nodo('div','flex flex-col items-end gap-2');cost.append(nodo('p','text-sm font-semibold',formatoMXN.format(x.precio*x.cantidad)),boton('Eliminar','text-red-400 text-xs hover:underline disabled:opacity-40',()=>quitarDelCarritoPedido(x.claveUnica),ocupado));row.append(cost);root.append(row);
       }
-      subtotalCalculado=calcularSubtotal();E('subtotalTexto').textContent=formatoMXN.format(subtotalCalculado)+' MXN';actualizarBoton();
+      subtotalCalculado=calcularSubtotal();E('subtotalTexto').textContent=formatoMXN.format(subtotalCalculado)+' MXN';renderPromo();actualizarBoton();
     }
     async function leerProductos(lineas,tx=null){const ids=[...new Set(lineas.map(x=>x.id))].filter(skuValido);const docs=await Promise.all(ids.map(id=>{const ref=db.collection('productos').doc(id);return tx?tx.get(ref):ref.get({source:'server'});}));return new Map(ids.map((id,i)=>[id,docs[i].exists?docs[i].data():null]));}
     function aplicarProductos(mapa){stockPorProducto=mapa;let cambios=false;for(const x of carrito){const p=mapa.get(x.id);if(!p||p.activo!==true)continue;if(Number.isSafeInteger(p.precio)&&p.precio>0){cambios ||= x.precio!==p.precio||x.nombre!==p.nombre;x.precio=p.precio;x.nombre=texto(p.nombre)||x.nombre;}if(Array.isArray(p.imagenes))x.imagenes=p.imagenes;}guardarCarritoStorage();return cambios;}
@@ -404,7 +420,7 @@
     function nuevaReferencia(){const ref=db.collection('pedidos').doc();const a=new Uint32Array(1);crypto.getRandomValues(a);return {id:ref.id,numero:100000+(a[0]%900000)};}
     function bloquearFormulario(b){for(const el of E('vistaFormulario').querySelectorAll('input,select,textarea,button')){if(b){el.dataset.previo=el.disabled?'1':'0';el.disabled=true;}else if(el.dataset.previo!==undefined){el.disabled=el.dataset.previo==='1';delete el.dataset.previo;}}actualizarBoton();}
     async function confirmarPedido(){
-      if(ocupado||terminado||!authLista||inicializando)return;
+      if(ocupado||terminado||!authLista||inicializando||promoLoading)return;
       E('errorPedido').classList.add('hidden');
       let direccion,lineas,uid,email,guardarDireccion;
       try{if(!E('aceptaPoliticas').checked)throw Error('Lee y acepta las políticas para continuar.');validarLimites(carrito);direccion=datosDireccion();lineas=carrito.map(x=>({...x}));uid=usuarioActual?.uid||null;email=usuarioActual?.email||null;guardarDireccion=!!uid&&!direccionSeleccionadaId&&E('chkGuardarDireccion').checked;}catch(e){mostrarError(e.message);return;}
@@ -413,8 +429,10 @@
         // Una lectura fresca antes de enviar; si cambia el precio, pedir aprobación nuevamente.
         mapa=await leerProductos(lineas);if(aplicarProductos(mapa)){E('estadoCarrito').textContent='El precio o nombre de un producto cambió. Revisa el nuevo subtotal y vuelve a registrar.';throw Error('Actualizamos tu carrito. Confirma nuevamente si estás de acuerdo.');}
         const resultado=validarProductos(lineas,mapa);
+        if(uid){if(promoFailed)throw Error('Actualiza tus beneficios antes de continuar.');const fresh=await NovaPromo.load(db,uid,true),next=seleccionarPromo(resultado.items,mapa,fresh);promoCampaigns=fresh;if(JSON.stringify(next)!==JSON.stringify(promoSelection)){renderPromo();throw Error('El descuento cambió. Revisa el total y vuelve a confirmar.');}if(promoCode&&!next)throw Error('El cupón ya no está disponible. Quítalo o vuelve a aplicar.');}
+        const seleccion=promoSelection;
         if((auth.currentUser?.uid||null)!==uid)throw Error('Tu sesión cambió. Revisa los datos antes de continuar.');
-        const firma=JSON.stringify([uid,resultado.items,direccion]);
+        const firma=JSON.stringify([uid,resultado.items,direccion,seleccion]);
         if(intento&&intento.firma!==firma)throw Error('Hay un intento de registro sin verificar. Contacta a NOVA STEP con la referencia '+intento.id+' antes de iniciar otro pedido.');
         if(!intento)intento={...nuevaReferencia(),firma};
         const ref=db.collection('pedidos').doc(intento.id);guardando=true;
@@ -422,9 +440,10 @@
           const actual=await leerProductos(lineas,tx),r=validarProductos(lineas,actual);
           if(JSON.stringify(r.items)!==JSON.stringify(resultado.items))throw Error('El precio o nombre cambió durante el registro. Revisa el carrito.');
           if((auth.currentUser?.uid||null)!==uid)throw Error('Tu sesión cambió.');
-          tx.set(ref,{numeroPedido:intento.numero,usuarioId:uid,usuarioEmail:email,productos:r.items,direccion,subtotal:r.total,estado:'pendiente',fechaCreacion:firebase.firestore.FieldValue.serverTimestamp()});
+          const promocion=await NovaPromo.consume(tx,db,uid,ref.id,seleccion,r.items,actual);
+          tx.set(ref,{numeroPedido:intento.numero,usuarioId:uid,usuarioEmail:email,productos:r.items,direccion,subtotal:r.total,...(promocion?{promocion}:{}),estado:'pendiente',fechaCreacion:firebase.firestore.FieldValue.serverTimestamp()});
         });
-        numeroPedidoGenerado=intento.numero;referenciaPedido=intento.id;subtotalCalculado=resultado.total;terminado=true;intento=null;carrito=[];try{sessionStorage.removeItem('carrito');}catch{}mostrarConfirmacionFinal();
+        numeroPedidoGenerado=intento.numero;referenciaPedido=intento.id;promoFinal=seleccion;subtotalCalculado=seleccion?seleccion.totalCentavos/100:resultado.total;terminado=true;intento=null;carrito=[];try{sessionStorage.removeItem('carrito');}catch{}mostrarConfirmacionFinal();
         if(guardarDireccion&&(auth.currentUser?.uid||null)===uid){try{await db.collection('usuarios').doc(uid).collection('direcciones').add(direccion);}catch{E('totalFinalTexto').textContent+=' · No se pudo guardar la dirección en tu cuenta.';}}
       }catch(e){
         // Si una operación quedó ambigua, conservar la referencia durante esta página.
@@ -432,12 +451,13 @@
         if(guardando&&intento){intento.incierto=true;mostrarError('No se pudo confirmar el registro. No generes otro pedido sin verificar. Referencia: '+intento.id+' · '+e.message);}else mostrarError(e.message||'No se pudo registrar el pedido.');
       }finally{ocupado=false;bloquearFormulario(false);if(!terminado)renderizarResumen();}
     }
-    function mostrarConfirmacionFinal(){E('vistaFormulario').classList.add('hidden');E('carritoVacioMsg').classList.add('hidden');E('vistaConfirmacion').classList.remove('hidden');E('numeroPedidoTexto').textContent='#'+numeroPedidoGenerado;E('referenciaPedidoTexto').textContent='Referencia: '+referenciaPedido;E('totalFinalTexto').textContent='Subtotal: '+formatoMXN.format(subtotalCalculado)+' MXN';E('contadorCarritoHeader').textContent='0';window.scrollTo(0,0);}
-    function abrirWhatsAppFinal(){if(!terminado||!referenciaPedido)return;const msg=`Hola, NOVA STEP. Registré el pedido #${numeroPedidoGenerado}. Referencia: ${referenciaPedido}. Subtotal de productos: ${formatoMXN.format(subtotalCalculado)} MXN. Quisiera confirmar disponibilidad, envío y pago.`;window.open('https://wa.me/523241014030?text='+encodeURIComponent(msg),'_blank','noopener,noreferrer');}
+    function mostrarConfirmacionFinal(){E('vistaFormulario').classList.add('hidden');E('carritoVacioMsg').classList.add('hidden');E('vistaConfirmacion').classList.remove('hidden');E('numeroPedidoTexto').textContent='#'+numeroPedidoGenerado;E('referenciaPedidoTexto').textContent='Referencia: '+referenciaPedido;E('totalFinalTexto').textContent='Total de productos: '+formatoMXN.format(subtotalCalculado)+' MXN'+(promoFinal?' · Descuento '+NovaPromo.cash(promoFinal.descuentoCentavos):'');E('contadorCarritoHeader').textContent='0';window.scrollTo(0,0);}
+    function abrirWhatsAppFinal(){if(!terminado||!referenciaPedido)return;const msg=`Hola, NOVA STEP. Registré el pedido #${numeroPedidoGenerado}. Referencia: ${referenciaPedido}. Total de productos: ${formatoMXN.format(subtotalCalculado)} MXN.${promoFinal?' Descuento: '+NovaPromo.cash(promoFinal.descuentoCentavos)+'.':''} Quisiera confirmar disponibilidad, envío y pago.`;window.open('https://wa.me/523241014030?text='+encodeURIComponent(msg),'_blank','noopener,noreferrer');}
 
     // ===== AUTH =====
     auth.onAuthStateChanged(user => {
       usuarioActual = user;
+      promoCode="";E("promoCode").value="";promoSelection=null;cargarPromoCheckout();
       authLista = true;
       direccionesGuardadas = [];
       direccionSeleccionadaId = null;

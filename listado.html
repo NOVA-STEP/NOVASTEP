@@ -46,6 +46,7 @@
     const db = firebase.firestore();
     const auth = firebase.auth();
   </script>
+<script src="promociones-core.js"></script>
 </head>
 
 <body class="bg-black text-white min-h-screen flex flex-col">
@@ -253,6 +254,15 @@
     function categoriaNombre(p) { return categoriasCatalogo.find(x=>x.id===categoriaId(p))?.nombre || p.categoria || ''; }
     function generoNombre(p) { return ({hombre:'Hombre',mujer:'Mujer',unisex:'Unisex'})[p.genero] || ''; }
     function textoProducto(p) { return [p.nombre,p.sku,p.modelo,p.color,marcaNombre(p),categoriaNombre(p),generoNombre(p),p.descripcion].filter(Boolean).join(' '); }
+
+    let promocionesPublicas=[];
+    let cargaPromocionesPublicas=null;
+    function cargarPromocionesPublicas(){return cargaPromocionesPublicas||(cargaPromocionesPublicas=NovaPromo.load(db,null).then(p=>{promocionesPublicas=p;}).catch(e=>{console.warn('No se pudieron consultar promociones',e);}));}
+    function ofertaProducto(p){return NovaPromo.best(promocionesPublicas,[{id:p.id,precio:p.precio,cantidad:1}],new Map([[p.id,p]]));}
+    function precioVisible(p){return ofertaProducto(p)?.totalCentavos/100||Number(p.precio);}
+    function precioTarjeta(p){const o=ofertaProducto(p);return o?`<span class="line-through text-zinc-400">${esc(precioMX(p.precio))}</span> <strong class="text-green-400">${esc(NovaPromo.cash(o.totalCentavos))}</strong> MXN <span class="block text-xs text-zinc-300">${esc(o.nombre)} · 1 par, con cuenta y sujeto a vigencia y usos.</span>`:esc(precioMX(p.precio))+' MXN'+(tieneOferta(p)?'<span class="block text-xs text-zinc-300">Promoción disponible según importe mínimo y condiciones.</span>':'');}
+    function tieneOferta(p){return promocionesPublicas.some(c=>NovaPromo.active(c)&&NovaPromo.matches(c,p,p.id));}
+
     function precioMX(n) { return Number(n).toLocaleString('es-MX',{style:'currency',currency:'MXN'}); }
     function opcionesCatalogo(tipo) {
       const docs=tipo==='marca'?marcasCatalogo:categoriasCatalogo, id=tipo==='marca'?marcaId:categoriaId, nom=tipo==='marca'?marcaNombre:categoriaNombre;
@@ -261,7 +271,7 @@
       todosLosProductos.forEach(p=>{const k=id(p); if(k&&!map.has(k))map.set(k,nom(p)||k);});
       return [...map].sort((a,b)=>a[1].localeCompare(b[1],'es'));
     }
-    async function leerMaestros() { const [m,c]=await Promise.all([db.collection('marcas').get(),db.collection('categorias').get()]); marcasCatalogo=m.docs.map(d=>({...d.data(),id:d.id})); categoriasCatalogo=c.docs.map(d=>({...d.data(),id:d.id})); }
+    async function leerMaestros() { await cargarPromocionesPublicas(); const [m,c]=await Promise.all([db.collection('marcas').get(),db.collection('categorias').get()]); marcasCatalogo=m.docs.map(d=>({...d.data(),id:d.id})); categoriasCatalogo=c.docs.map(d=>({...d.data(),id:d.id})); }
     function abrirProducto(id,talla='') { const q=new URLSearchParams({id}); if(talla)q.set('talla',talla); location.href='producto.html?'+q.toString(); }
     function fichaTarjeta(p) { const meta=[marcaNombre(p),categoriaNombre(p),p.color,generoNombre(p)].filter(Boolean).join(' · '); const ts=disponibles(p); return `<p class="text-xs text-zinc-400 break-words mb-1">${esc(meta)}</p><p class="text-xs ${ts.length?'text-zinc-300':'text-red-300'} mb-2">${ts.length?'MX: '+esc(ts.map(t=>t.nombre).join(' · ')):'Agotado'}</p>`; }
     document.addEventListener('error',e=>{const im=e.target;if(im instanceof HTMLImageElement && !im.closest('#novaHero') && !im.dataset.novaFallback && im.getAttribute('src')){im.dataset.novaFallback='1';im.src=FOTO_FALTANTE;}},true);
@@ -287,7 +297,7 @@
     function obtenerSeccionesDeProducto(p) {
       const arr=Array.isArray(p.secciones)?p.secciones:[p.seccion].filter(Boolean);
       const genero=p.genero;
-      return [...new Set([...arr.filter(x=>typeof x==='string'&&!['accesorio','accesorios'].includes(x)),...(genero==='unisex'?['unisex','hombre','mujer']:['hombre','mujer'].includes(genero)?[genero]:[])])];
+      return [...new Set([...arr.filter(x=>typeof x==='string'&&!['accesorio','accesorios','ofertas'].includes(x)),...(tieneOferta(p)?['ofertas']:[]),...(genero==='unisex'?['unisex','hombre','mujer']:['hombre','mujer'].includes(genero)?[genero]:[])])];
     }
 
     // ===== CARGA INICIAL =====
@@ -300,6 +310,7 @@
         ]);
         todosLosProductos = snapshotProductos.docs.map(prepararProducto).filter(visible);
         seccionesPersonalizadas = snapshotSecciones.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter(x=>x.activo!==false && typeof x.clave==='string' && /^[a-z0-9_-]+$/.test(x.clave) && !['todos','hombre','mujer','unisex','accesorio','accesorios'].includes(x.clave));
+        if(!seccionesPersonalizadas.some(s=>s.clave==='ofertas'))seccionesPersonalizadas.push({clave:'ofertas',nombre:'Ofertas'});
         generarCategorias();
         prepararFiltros();
         generarBotonesSeccion();
@@ -468,9 +479,9 @@
       const textoBusquedaCrudo=obtenerTextoBusqueda(), q=normalizarTexto(textoBusquedaCrudo.trim());
       const m=f('fMarca').value, c=f('fCategoria').value, t=f('fTalla').value, min=f('fMin').value, max=f('fMax').value;
       categoriaActiva=c||'todos';
-      let filtrados=todosLosProductos.filter(p=>(!modoFavoritos||favoritosUsuario.includes(p.id))&&(seccionActiva==='todos'||obtenerSeccionesDeProducto(p).includes(seccionActiva))&&(!c||categoriaId(p)===c)&&(!m||marcaId(p)===m)&&(!t||disponibles(p).some(x=>x.nombre===t))&&(!f('fStock').checked||disponibles(p).length>0)&&(!min||Number(p.precio)>=Math.max(0,Number(min)))&&(!max||Number(p.precio)<=Math.max(0,Number(max)))&&(!q||q.split(/\s+/).every(w=>normalizarTexto(textoProducto(p)).includes(w))));
+      let filtrados=todosLosProductos.filter(p=>(!modoFavoritos||favoritosUsuario.includes(p.id))&&(seccionActiva==='todos'||obtenerSeccionesDeProducto(p).includes(seccionActiva))&&(!c||categoriaId(p)===c)&&(!m||marcaId(p)===m)&&(!t||disponibles(p).some(x=>x.nombre===t))&&(!f('fStock').checked||disponibles(p).length>0)&&(!min||precioVisible(p)>=Math.max(0,Number(min)))&&(!max||precioVisible(p)<=Math.max(0,Number(max)))&&(!q||q.split(/\s+/).every(w=>normalizarTexto(textoProducto(p)).includes(w))));
       const orden=f('fOrden').value;
-      filtrados.sort((a,b)=>orden==='menor'?a.precio-b.precio:orden==='mayor'?b.precio-a.precio:orden==='nombre'?String(a.nombre).localeCompare(String(b.nombre),'es'):(b.fechaRegistro?.seconds||0)-(a.fechaRegistro?.seconds||0));
+      filtrados.sort((a,b)=>orden==='menor'?precioVisible(a)-precioVisible(b):orden==='mayor'?precioVisible(b)-precioVisible(a):orden==='nombre'?String(a.nombre).localeCompare(String(b.nombre),'es'):(b.fechaRegistro?.seconds||0)-(a.fechaRegistro?.seconds||0));
       f('resultadoCuenta').textContent=(min&&max&&Number(min)>Number(max))?'El precio mínimo supera el máximo.':`${filtrados.length} producto(s)${modoFavoritos?' en favoritos':''}`;
       if(q)mostrarSugerencias(filtrados,q);else ocultarSugerencias();
       renderizarProductos(filtrados); actualizarURL(textoBusquedaCrudo);
@@ -551,7 +562,7 @@
             </div>
 
             <h3 class="text-base font-semibold truncate cursor-pointer" onclick="window.location.href='producto.html?id=${encodeURIComponent(producto.id).replace(/'/g,'%27')}'">${esc(producto.nombre)}</h3>
-            <p class="text-gray-400 text-sm mb-2">${precioMX(producto.precio)} MXN</p>${fichaTarjeta(producto)}
+            <p class="text-gray-400 text-sm mb-2">${precioTarjeta(producto)}</p>${fichaTarjeta(producto)}
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button onclick="abrirProducto('${jsEsc(producto.id)}',document.getElementById('fTalla').value)" class="flex-1 bg-zinc-700 hover:bg-zinc-600 transition text-white px-2 py-2 rounded-lg text-xs font-semibold">

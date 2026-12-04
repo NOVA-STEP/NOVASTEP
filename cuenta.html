@@ -43,6 +43,7 @@
     const db = firebase.firestore();
     const auth = firebase.auth();
   </script>
+<script src="promociones-core.js"></script>
 </head>
 
 <body class="bg-black text-white min-h-screen flex flex-col">
@@ -341,7 +342,7 @@
         <p id="sinMisPedidos" class="hidden text-center text-gray-500 py-10">Aún no has hecho ningún pedido.</p>
       </div>
       <section id="panelBeneficios" class="hidden space-y-4">
-        <div class="bg-zinc-900 rounded-2xl p-5 space-y-3"><h2 class="text-lg font-semibold">Beneficios y ofertas</h2><p id="crmPromoStatus" class="text-sm text-gray-300"></p><p class="text-sm text-gray-400">Las ofertas personalizadas aún no se publican desde el CRM. Consulta las ofertas disponibles en el catálogo.</p><a href="listado.html?seccion=ofertas" class="crm-primary block text-center">Ver ofertas</a><a href="listado.html?favoritos=1" class="crm-secondary block text-center">Mis favoritos</a><button onclick="cambiarTab('perfil')" class="text-sm underline">Cambiar mi consentimiento</button></div>
+        <div class="bg-zinc-900 rounded-2xl p-5 space-y-3"><h2 class="text-lg font-semibold">Beneficios y ofertas</h2><p id="crmPromoStatus" class="text-sm text-gray-300"></p><p class="text-sm text-gray-400">Consulta los cupones y promociones disponibles para tu cuenta. Se aplican al registrar el pedido.</p><div id="crmBenefits" class="space-y-3" aria-live="polite"></div><a href="listado.html?seccion=ofertas" class="crm-primary block text-center">Ver ofertas</a><a href="listado.html?favoritos=1" class="crm-secondary block text-center">Mis favoritos</a><button onclick="cambiarTab('perfil')" class="text-sm underline">Cambiar mi consentimiento</button></div>
       </section>
       <section id="panelSoporte" class="hidden space-y-4">
         <form id="formSoporteCRM" class="bg-zinc-900 rounded-2xl p-4 sm:p-5 space-y-3">
@@ -682,7 +683,9 @@
       try { await auth.signOut(); window.location.href='index.html'; } catch(e) { alert(e.message); }
     }
 
+    let crmBenefitsGeneration=0;
     auth.onAuthStateChanged(async user => {
+      ++crmBenefitsGeneration;crmEl("crmBenefits").replaceChildren();
       usuarioActual = user;
       limpiarCRM();
       direccionesCuenta=[];
@@ -817,7 +820,8 @@
       cargarSelectorPedidosCRM();actualizarTipoCRM();
       crmEl('formDireccionCuenta').classList.add('hidden');
     }
-    function mostrarConsentCRM(){crmEl('crmPromoStatus').textContent=perfilCRM?.aceptaPromociones===true?'Aceptaste recibir novedades. Puedes retirar el consentimiento desde Perfil.':'No has autorizado mensajes promocionales. Puedes cambiarlo desde Perfil.';}
+    async function renderBenefits(){const g=++crmBenefitsGeneration,u=auth.currentUser,root=crmEl('crmBenefits');root.replaceChildren();if(!u)return;root.textContent='Consultando beneficios…';try{const ps=await NovaPromo.load(db,u.uid,true);if(g!==crmBenefitsGeneration||auth.currentUser?.uid!==u.uid)return;root.replaceChildren();for(const p of ps){const b=document.createElement('div');b.className='border border-zinc-700 rounded-xl p-3 space-y-2';const texts=[p.nombre,p.tipo==='porcentaje'?p.valor+'% de descuento':NovaPromo.cash(p.valor)+' de descuento',p.descripcion||'', 'Aplica a: '+p.ambito+' · mínimo '+NovaPromo.cash(p.minimoCentavos)+' · Hasta '+new Date(NovaPromo.ms(p.hasta)-1).toLocaleDateString('es-MX',{timeZone:'America/Mazatlan'}),p.codigo?'Código: '+p.codigo:'Aplicación automática'];for(const t of texts.filter(Boolean)){const el=document.createElement('p');el.textContent=t;b.append(el);}if(p.codigo){const copy=document.createElement('button');copy.type='button';copy.className='crm-secondary';copy.textContent='Copiar cupón';copy.onclick=async()=>{try{await navigator.clipboard.writeText(p.codigo);copy.textContent='Copiado';}catch{copy.textContent='Código: '+p.codigo;}};b.append(copy);}root.append(b);}if(!ps.length)root.textContent='No tienes promociones disponibles por ahora.';}catch{if(g===crmBenefitsGeneration)root.textContent='No se pudieron consultar los beneficios. Vuelve a abrir esta pestaña.';}}
+    function mostrarConsentCRM(){renderBenefits();crmEl('crmPromoStatus').textContent=perfilCRM?.aceptaPromociones===true?'Aceptaste recibir novedades. Puedes retirar el consentimiento desde Perfil.':'No has autorizado mensajes promocionales. Puedes cambiarlo desde Perfil.';}
     function poblarPreferenciaCRM(id,items,current){const select=crmEl(id);select.replaceChildren(new Option('Sin preferencia',''));const values=new Set();for(const d of items){const name=String(d.nombre||'').trim();if(d.activo!==false&&name&&name.length<=120&&!values.has(name)){select.add(new Option(name,name));values.add(name);}}if(current&&!values.has(current))select.add(new Option(current+' (guardada)',current));select.value=current||'';}
     async function cargarPerfilCRM(u){
       crmEl('crmPerfilStatus').textContent='Cargando perfil…';
@@ -1066,7 +1070,7 @@
           header.append(crmNode('strong','Pedido #'+p.numeroPedido),crmNode('span',crmEstado(p.estado),'text-gray-300'));card.append(header);
           card.append(crmNode('p',formatearFechaPedido(p.fechaCreacion),'text-gray-400 text-xs'));
           for(const line of p.productos||[]) card.append(crmNode('p',`${line.nombre} · Talla ${line.talla} MX · ${line.cantidad} par(es)`));
-          card.append(crmNode('p','Total: '+crmMoney(p.subtotal),'font-semibold'),crmNode('p','Pago: '+(p.estadoPago==='pagado'?'Registrado':'Pendiente de registro'),'text-gray-300'));
+          if(p.promocion)card.append(crmNode('p','Descuento: '+NovaPromo.cash(p.promocion.descuentoCentavos)+' · '+p.promocion.nombre,'text-green-300'));card.append(crmNode('p','Total: '+NovaPromo.cash(NovaPromo.orderNet(p)),'font-semibold'),crmNode('p','Pago: '+(p.estadoPago==='pagado'?'Registrado':'Pendiente de registro'),'text-gray-300'));
           if(p.numeroGuia||p.paqueteria) card.append(crmNode('p','Paquetería: '+(p.paqueteria||'—')),crmNode('p','Guía: '+(p.numeroGuia||'—'),'font-semibold'));
           if(p.fechaEntrega) card.append(crmNode('p','Entregado: '+formatearFechaPedido(p.fechaEntrega),'text-gray-400'));
           if(p.estado==='pendiente')card.append(crmButton('Cancelar pedido',()=>cancelarMiPedido(p.id)));

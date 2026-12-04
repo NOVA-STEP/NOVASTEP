@@ -1,8 +1,4 @@
-
-// =============================================
-// NOVA STEP - CONFIGURACION CENTRAL DE FIREBASE
-// =============================================
-
+// Configuración web pública del proyecto NOVASTEP. Las reglas protegen los datos.
 const firebaseConfig = {
   apiKey: "AIzaSyBRiwMJXARmUwZqbqYNo6ZxUKpUsPUIZrw",
   authDomain: "novastep-9d70a.firebaseapp.com",
@@ -11,12 +7,6 @@ const firebaseConfig = {
   messagingSenderId: "517930053628",
   appId: "1:517930053628:web:5665320fc70779963f8c79"
 };
-
-// Inicializar Firebase
-if (!firebase.apps.length) {
-  firebase.initializeApp(firebaseConfig);
-}
-
-// Servicios
+if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 const auth = firebase.auth();
